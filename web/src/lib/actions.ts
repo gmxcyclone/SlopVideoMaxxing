@@ -38,13 +38,20 @@ env();
 
 /* ---------- queue (web side only sends) ---------- */
 
-let queue: PgBossQueue | null = null;
+// Kept on globalThis so dev hot-reloads don't open a new pg-boss pool each time.
+const g = globalThis as unknown as { __svmQueue?: Promise<PgBossQueue> };
 async function getQueue(): Promise<PgBossQueue> {
-  if (!queue) {
-    queue = new PgBossQueue();
-    await queue.start();
+  if (!g.__svmQueue) {
+    g.__svmQueue = (async () => {
+      const q = new PgBossQueue();
+      await q.start();
+      return q;
+    })().catch((e) => {
+      g.__svmQueue = undefined;
+      throw e;
+    });
   }
-  return queue;
+  return g.__svmQueue;
 }
 
 async function enqueue(type: "generate_ideas" | "generate_script" | "generate_shotlist" | "render_video", input: Record<string, unknown>, ids: { projectId?: string; versionId?: string; renderId?: string } = {}) {

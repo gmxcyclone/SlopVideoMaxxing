@@ -17,9 +17,17 @@ export function Workspace({ initial }: { initial: ProjectView }) {
 
   const activeJob = view.jobs.find((j) => j.status === "running" || j.status === "queued");
 
-  /** Apply a fresh view; when the current version changed, reload both editors from it. */
+  /** Apply a fresh view; when the current version changed, reload both editors from it.
+   * Render URLs are signed per request, so keep the first URL seen per render id;
+   * otherwise every poll would swap the <video> src and restart playback. */
   const applyView = (data: ProjectView) => {
-    setView(data);
+    setView((prev) => ({
+      ...data,
+      renders: data.renders.map((r) => {
+        const old = prev.renders.find((p) => p.id === r.id);
+        return old?.url ? { ...r, url: old.url } : r;
+      }),
+    }));
     if (data.version && data.version.id !== editedVersion) {
       setScriptText(data.version.script ? JSON.stringify(data.version.script, null, 2) : "");
       setShotText(data.version.shotlist ? JSON.stringify(data.version.shotlist, null, 2) : "");

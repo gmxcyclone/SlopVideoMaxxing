@@ -35,7 +35,7 @@ export class PgBossQueue implements JobQueue {
 
   async start(): Promise<void> {
     if (this.boss) return;
-    const boss = new PgBoss({ connectionString: requireEnv("DATABASE_URL"), ssl: { rejectUnauthorized: false }, schema: "pgboss", max: 3 });
+    const boss = new PgBoss({ connectionString: requireEnv("DATABASE_URL"), ssl: { rejectUnauthorized: false }, schema: "pgboss", max: 2 });
     boss.on("error", (e: unknown) => console.error("[queue]", e));
     await boss.start();
     for (const t of JOB_TYPES) await boss.createQueue(t);

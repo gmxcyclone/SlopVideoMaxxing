@@ -5,21 +5,26 @@ import { requireEnv } from "./env";
 
 export type Db = PostgresJsDatabase<typeof schema>;
 
-let db: Db | null = null;
-let raw: ReturnType<typeof postgres> | null = null;
+/**
+ * Lazy singleton kept on globalThis so Next.js dev hot-reloads reuse the same
+ * pool instead of leaking one per reload (Supabase's session pooler allows
+ * 15 clients in total). prepare=false is required by the pooler.
+ */
+type Holder = { db: Db | null; raw: ReturnType<typeof postgres> | null };
+const g = globalThis as unknown as { __svmDb?: Holder };
+const holder: Holder = (g.__svmDb ??= { db: null, raw: null });
 
-/** Lazy singleton. Supabase's session pooler needs prepare=false. */
 export function getDb(): Db {
-  if (db) return db;
-  raw = postgres(requireEnv("DATABASE_URL"), { ssl: "require", prepare: false, max: 5, connect_timeout: 20 });
-  db = drizzle(raw, { schema });
-  return db;
+  if (holder.db) return holder.db;
+  holder.raw = postgres(requireEnv("DATABASE_URL"), { ssl: "require", prepare: false, max: 3, idle_timeout: 30, connect_timeout: 20 });
+  holder.db = drizzle(holder.raw, { schema });
+  return holder.db;
 }
 
 export async function closeDb(): Promise<void> {
-  await raw?.end();
-  raw = null;
-  db = null;
+  await holder.raw?.end();
+  holder.raw = null;
+  holder.db = null;
 }
 
 export { schema };
