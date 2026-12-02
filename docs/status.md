@@ -9,6 +9,8 @@ Updated 2026-12-02 (Milestones 1 and 3 complete; Milestone 2 blocked on Higgsfie
 - Low-poly renderer: parametric characters (skin, hair x7, tops x6, hats x4, glasses, proportions), 7 sets, 14 animations, 6 camera moves, word-by-word captions with highlight, hook overlay.
 - Audio assembly: voice lines at absolute times, SFX cues, music loop ducked under voice, limiter.
 - **Create flow in the UI (Milestone 3):** Styles → demo profile → Create → topic → Claude writes a script → Claude stages a shot list (validated, one repair pass) → Render → preview + download. Verified end to end on 2026-12-02: 8-scene, 30.9 s video with three new characters, total $0.24 ($0.15 Claude, $0.09 ElevenLabs), 135 s render, uploaded to Supabase Storage and served by signed URL.
+- **Character catalogue:** characters table, one local low-poly snapshot per character (~3 s, $0), design from a text description (Claude, ~$0.01–0.03), edit by chat (Claude, ~$0.01–0.02, verified: 'yellow headwrap, green dress' applied and re-rendered), import from a project's script, cast picker in Create (pinned cast goes to the script step verbatim), cast strip on the project page. New characters a script invents are auto-added with snapshots.
+- **Voices:** ElevenLabs on the Starter plan with eleven_v3 (timestamps verified). Style profiles can pin cast voices by rule (`audio.voiceRules`); the patois demo pins Denzel (kid) and Nicole (grandma), both Jamaican library voices. Verified in a re-render.
 - Database (Supabase Postgres, Drizzle, SQL migrations), job queue (pg-boss), object storage (Supabase Storage), cost events, spend caps with queue pause/resume, versions with restore, live job progress.
 - Tests (35): shot-list schema, timing, capabilities, renderer contract (fake + real headless render), alignment, spend caps, memory queue, job runner (done/failed/paused_cap/render).
 
@@ -34,6 +36,7 @@ Updated 2026-12-02 (Milestones 1 and 3 complete; Milestone 2 blocked on Higgsfie
 - **Caption font** is Impact/Arial Black from the OS. The Docker image will need the font installed.
 - **Mouth sync from ElevenLabs** uses a vowel/consonant heuristic on character timings (Kokoro supplies true visemes).
 - **Web ↔ worker env.** Both read the repo-root `.env` / `.env.local`; restart both after changing keys. `npm run migrate -w @svm/db` must run once per database.
+- **Snapshot framing** is a fixed medium close-up on a living-room set; very tall hats can clip at the top.
 - **Job retries.** pg-boss retryLimit is 0; a crashed worker leaves the job `running` until expireInSeconds (1 h). Milestone 6 adds retry.
 - **OneDrive folder.** `node_modules` inside a synced folder causes EPERM warnings during install and slows everything. Moving the repo out of OneDrive is recommended.
 
