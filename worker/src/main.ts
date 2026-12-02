@@ -19,6 +19,7 @@ import {
   pauseQueue,
   PgBossQueue,
   recordCostEvents,
+  recoverOrphanedJobs,
   setProjectStatus,
   spentTodayUsd,
   updateJob,
@@ -51,6 +52,8 @@ async function main() {
   await blob.ensureBucket();
   const queue = new PgBossQueue();
   await queue.start();
+  const recovered = await recoverOrphanedJobs();
+  if (recovered.length) console.log(`requeued ${recovered.length} job(s) left running by a previous worker: ${recovered.join(", ")}`);
   const lowpoly = renderers.lowpoly3d as LowPolyRenderer;
 
   const deps: JobDeps = {

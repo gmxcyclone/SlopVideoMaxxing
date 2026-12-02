@@ -16,7 +16,8 @@ export class AnthropicProvider implements LLMProvider {
   private sdk(): Anthropic {
     const key = env.ANTHROPIC_API_KEY?.trim();
     if (!key) throw new Error("Claude is not configured: ANTHROPIC_API_KEY is not set.");
-    return (this.client ??= new Anthropic({ apiKey: key }));
+    // Fail fast instead of the SDK's 10-minute default so a stuck call surfaces as a job error.
+    return (this.client ??= new Anthropic({ apiKey: key, timeout: 120_000, maxRetries: 2 }));
   }
 
   async status(): Promise<ProviderStatus> {

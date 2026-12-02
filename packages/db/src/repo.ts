@@ -62,6 +62,26 @@ export async function recordCostEvents(events: CostEvent[], ids: { projectId?: s
 
 /* ---------- jobs ---------- */
 
+/**
+ * Called once when a worker starts. Any job still marked `running` was being
+ * worked by a process that is now gone (crash, restart), so put it back on the
+ * queue: our row goes to `queued` and the matching pg-boss job returns to
+ * `created` so the new worker picks it up. Returns the recovered job ids.
+ */
+export async function recoverOrphanedJobs(): Promise<string[]> {
+  const db = getDb();
+  const running = await db.query.jobs.findMany({ where: eq(jobs.status, "running") });
+  if (!running.length) return [];
+  const ids = running.map((j) => j.id);
+  await db.execute(sql`update pgboss.job set state = 'created', started_on = null, retry_count = 0
+    where state = 'active' and (data->>'jobId') in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+  await db
+    .update(jobs)
+    .set({ status: "queued", progress: 0, message: "requeued after a worker restart", updatedAt: new Date() })
+    .where(inArray(jobs.id, ids));
+  return ids;
+}
+
 export async function createJob(type: JobType, input: Record<string, unknown>, ids: { projectId?: string | null; versionId?: string | null; renderId?: string | null } = {}): Promise<JobRow> {
   const [row] = await getDb()
     .insert(jobs)
