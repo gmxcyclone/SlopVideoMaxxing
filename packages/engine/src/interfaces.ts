@@ -22,6 +22,8 @@ export interface VoiceInfo {
   name: string;
   traits: Partial<VoiceTraits>;
   previewUrl?: string;
+  /** Provider-specific grouping, e.g. ElevenLabs "premade" | "shared" (library) | "generated". */
+  category?: string;
 }
 
 export interface SynthesizeRequest {
