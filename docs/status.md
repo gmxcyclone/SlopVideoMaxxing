@@ -1,6 +1,6 @@
 # Status: what works, what is stubbed, what is fragile, what it costs
 
-Updated 2026-12-02 (Milestone 1 complete).
+Updated 2026-12-02 (Milestones 1 and 3 complete; Milestone 2 blocked on Higgsfield credits).
 
 ## Works (verified by running it)
 
@@ -8,7 +8,9 @@ Updated 2026-12-02 (Milestone 1 complete).
 - Kokoro voice (free, local) with word and viseme timestamps → captions and mouth sync.
 - Low-poly renderer: parametric characters (skin, hair x7, tops x6, hats x4, glasses, proportions), 7 sets, 14 animations, 6 camera moves, word-by-word captions with highlight, hook overlay.
 - Audio assembly: voice lines at absolute times, SFX cues, music loop ducked under voice, limiter.
-- Tests: shot-list schema (8), timing (3), capabilities (3), renderer contract (fake + real headless render), alignment (4), spend caps (2).
+- **Create flow in the UI (Milestone 3):** Styles → demo profile → Create → topic → Claude writes a script → Claude stages a shot list (validated, one repair pass) → Render → preview + download. Verified end to end on 2026-12-02: 8-scene, 30.9 s video with three new characters, total $0.24 ($0.15 Claude, $0.09 ElevenLabs), 135 s render, uploaded to Supabase Storage and served by signed URL.
+- Database (Supabase Postgres, Drizzle, SQL migrations), job queue (pg-boss), object storage (Supabase Storage), cost events, spend caps with queue pause/resume, versions with restore, live job progress.
+- Tests (35): shot-list schema, timing, capabilities, renderer contract (fake + real headless render), alignment, spend caps, memory queue, job runner (done/failed/paused_cap/render).
 
 ## Stubbed or not built yet
 
@@ -16,9 +18,10 @@ Updated 2026-12-02 (Milestone 1 complete).
 |---|---|
 | Generative renderer (Higgsfield) | Interface, status and cost estimate only. `renderScene` throws "not implemented (Milestone 2)". SDK installed and credentials wired; the Seedance 2.5 test request was rejected with **"Not enough credits"**, so no generation has been verified yet. |
 | ElevenLabs voice | **Works.** Demo rendered with `eleven_multilingual_v2` + timestamps: 27.6 s video, 359 characters billed, $0.079 at list price, 89 s wall time. Voice picked by traits from the account's stock voices; no Caribbean-accent stock voice was found, so accent matching is approximate. |
-| Job queue (pg-boss), database, object storage | Not started. `npm run worker` exits with a clear message. Milestone 3. |
-| Web UI beyond login | Not started. Milestone 3. |
-| LLM script / shot list / edits / reference analysis | Not started. Milestones 3–5. |
+| "Change this" free-text edits, re-render of changed scenes only, version compare view | Milestone 4. Versions and restore exist; scene fingerprints exist but partial re-render is not wired. |
+| Reference analysis, style extraction, upload | Milestone 5. Profiles are hand-edited JSON; a reference URL can be attached for side-by-side preview. |
+| Batch production, retry, bulk download | Milestone 6. The queue page is read-only. |
+| Animal / non-humanoid characters | The low-poly rig is humanoid only; a "parrot" character renders as a small green person. |
 | Trend explorer | Not started. Milestone 7. |
 | Sound library | **Synthesized placeholders** made with ffmpeg generators, not licensed recordings. Same file names can be replaced with licensed assets. |
 
@@ -30,6 +33,8 @@ Updated 2026-12-02 (Milestone 1 complete).
 - **Software GL.** Headless Chromium uses SwiftShader (~100 ms per 1080x1920 frame). Fine for 30–60 s videos; a GPU-backed Chromium or lower internal resolution would cut render time 3–5x.
 - **Caption font** is Impact/Arial Black from the OS. The Docker image will need the font installed.
 - **Mouth sync from ElevenLabs** uses a vowel/consonant heuristic on character timings (Kokoro supplies true visemes).
+- **Web ↔ worker env.** Both read the repo-root `.env` / `.env.local`; restart both after changing keys. `npm run migrate -w @svm/db` must run once per database.
+- **Job retries.** pg-boss retryLimit is 0; a crashed worker leaves the job `running` until expireInSeconds (1 h). Milestone 6 adds retry.
 - **OneDrive folder.** `node_modules` inside a synced folder causes EPERM warnings during install and slows everything. Moving the repo out of OneDrive is recommended.
 
 ## Cost per finished video (measured and estimated)
@@ -37,7 +42,8 @@ Updated 2026-12-02 (Milestone 1 complete).
 | Path | Voice | Render | LLM | Total |
 |---|---|---|---|---|
 | Renderer A + Kokoro (measured) | $0 | $0 (2 min CPU) | n/a yet | **$0.00** |
-| Renderer A + ElevenLabs (measured, 359 chars) | $0.079 | $0 | n/a yet | **$0.08** |
+| Renderer A + ElevenLabs (measured, 359 chars) | $0.079 | $0 | n/a | **$0.08** |
+| Full UI flow, Renderer A + ElevenLabs (measured, 8 scenes, 30.9 s) | $0.090 | $0 | $0.148 (script $0.052 + shot list $0.096) | **$0.24** |
 | Renderer B Kling 2.5 (estimate, 33 s) | as above | $1.04 + character sheets | as above | **≈ $1.20–1.60** |
 | Renderer B Seedance 2.5 (estimate) | as above | $3.88 | as above | **≈ $4–4.50** |
 
