@@ -9,8 +9,10 @@ import {
   type ProgressFn,
   type SceneClip,
   type SceneTiming,
+  type ShotList,
   type ShotListInput,
   type SpendCaps,
+  type StyleProfile,
   type StyleProfileInput,
   type TimedShotList,
 } from "@svm/engine";
@@ -44,6 +46,19 @@ export interface RenderReport {
   elapsedS: number;
 }
 
+/** First matching profile cast rule → pinned voice id for this provider, else undefined. */
+export function castVoiceFor(profile: StyleProfile, character: ShotList["characters"][number], providerId: string): string | undefined {
+  for (const rule of profile.audio.voiceRules) {
+    const m = rule.match;
+    if (m.age && !m.age.includes(character.look.age)) continue;
+    if (m.gender && !m.gender.includes(character.voice.traits.gender)) continue;
+    if (m.idContains && !character.id.toLowerCase().includes(m.idContains.toLowerCase())) continue;
+    const id = rule.voiceId[providerId];
+    if (id) return id;
+  }
+  return undefined;
+}
+
 /**
  * The whole pipeline for one video: voice → timing → scene clips → assembly.
  * Pure orchestration; every external call lives behind a provider.
@@ -72,7 +87,7 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
       const { provider, note } = resolveVoiceProvider(requested);
       if (note) voiceNote = note;
       providersUsed.add(provider.id);
-      const storedId = character.voice.voiceId[provider.id];
+      const storedId = character.voice.voiceId[provider.id] ?? castVoiceFor(profile, character, provider.id);
       const voiceId = storedId ?? (await provider.pickVoice(character.voice.traits));
       const outPath = join(opts.outDir, "voice", `s${scene.index}-l${li}-${provider.id}.wav`);
       const r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);

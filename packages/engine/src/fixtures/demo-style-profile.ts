@@ -27,6 +27,11 @@ export const demoStyleProfile: StyleProfileInput = {
   captions: { sizePx: 88, position: "center", highlightColor: "#ffe600", strokePx: 10, wordsPerScreen: 3, uppercase: true },
   audio: {
     narratorTraits: { gender: "male", pitch: "high", pace: "fast", energy: "high", accent: "jamaican" },
+    // Pinned cast (ElevenLabs library voices, Jamaican accent). Chosen by the user on 2026-12-02.
+    voiceRules: [
+      { label: "kid narrator → Denzel", match: { age: ["baby", "child"], gender: ["male"] }, voiceId: { elevenlabs: "dhwafD61uVd8h85wAZSE" } },
+      { label: "grandma → Nicole", match: { age: ["elder"], gender: ["female"] }, voiceId: { elevenlabs: "mrDMz4sYNCz18XYFpmyV" } },
+    ],
     music: "quiet calypso loop under voice",
     sfx: ["whoosh", "pop", "record_scratch", "gasp", "laugh_track"],
   },

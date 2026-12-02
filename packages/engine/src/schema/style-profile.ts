@@ -39,6 +39,25 @@ export const StyleProfile = z.object({
 
   audio: z.object({
     narratorTraits: VoiceTraits.prefault({}),
+    /**
+     * Cast rules: the first rule whose `match` fits a character wins and pins
+     * that provider voice id, so recurring roles keep the same voice across
+     * videos. Characters that match no rule fall back to trait-based picking.
+     */
+    voiceRules: z
+      .array(
+        z.object({
+          label: z.string().default(""),
+          match: z.object({
+            age: z.array(z.enum(["baby", "child", "adult", "elder"])).optional(),
+            gender: z.array(z.enum(["male", "female", "neutral"])).optional(),
+            /** Matches character ids containing this text (case-insensitive). */
+            idContains: z.string().optional(),
+          }),
+          voiceId: z.record(z.string(), z.string()),
+        }),
+      )
+      .default([]),
     music: z.string().default("none or quiet loop"),
     sfx: z.array(z.string()).default(["whoosh", "pop", "record_scratch"]),
   }).prefault({}),
