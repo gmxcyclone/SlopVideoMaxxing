@@ -6,7 +6,7 @@ import { requireEnv } from "./env";
  * at-least-once, retries). `MemoryQueue` is for tests and runs handlers inline.
  */
 
-export const JOB_TYPES = ["generate_ideas", "generate_script", "generate_shotlist", "render_video"] as const;
+export const JOB_TYPES = ["generate_ideas", "generate_script", "generate_shotlist", "render_video", "design_character", "edit_character", "snapshot_character"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export interface JobEnvelope<T = Record<string, unknown>> {

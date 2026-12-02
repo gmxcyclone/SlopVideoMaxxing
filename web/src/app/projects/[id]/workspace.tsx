@@ -77,6 +77,25 @@ export function Workspace({ initial }: { initial: ProjectView }) {
       {!activeJob && view.jobs[0]?.status === "paused_cap" && <Note kind="warn">{view.jobs[0].message}: {view.jobs[0].error}</Note>}
       {msg && <Note kind={msg.kind}>{msg.text}</Note>}
 
+      {view.cast.length > 0 && (
+        <Card title="Cast">
+          <ul className="flex flex-wrap gap-3">
+            {view.cast.map((c) => (
+              <li key={c.characterId} className="w-24 text-center text-xs">
+                {c.snapshotUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.snapshotUrl} alt={c.name} className="aspect-[9/16] w-full rounded-lg border border-foreground/10 object-cover" />
+                ) : (
+                  <div className="flex aspect-[9/16] w-full items-center justify-center rounded-lg bg-foreground/5 text-[10px] text-foreground/50">{c.snapshotStatus === "none" ? "not in catalogue" : `snapshot ${c.snapshotStatus}…`}</div>
+                )}
+                <div className="mt-1 truncate">{c.id ? <a href={`/characters/${c.id}`} className="hover:underline">{c.name}</a> : c.name}</div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-foreground/60">Characters render first. Open one to adjust its look by chat before you generate the shot list.</p>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Script">
           {!scriptText && !activeJob && <p className="mb-2 text-sm text-foreground/60">No script yet.</p>}

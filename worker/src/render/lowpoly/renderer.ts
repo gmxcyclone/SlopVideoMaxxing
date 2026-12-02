@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
-import type { CostTracker, ProviderStatus, Renderer, RenderSceneInput, SceneClip, StyleProfile, TimedShotList } from "@svm/engine";
-import { ffmpegFramePipe } from "../../ffmpeg";
+import { parseShotList, type CostTracker, type ProviderStatus, type Renderer, type RenderSceneInput, type SceneClip, type ShotList, type StyleProfile, type TimedShotList } from "@svm/engine";
+import { ffmpeg, ffmpegFramePipe } from "../../ffmpeg";
 
 /**
  * Renderer A: Three.js scene in headless Chromium, one JPEG per frame piped
@@ -104,6 +104,60 @@ export class LowPolyRenderer implements Renderer {
       costUsd: 0,
       producedBy: { renderer: this.id, details: { frames, fps, renderSeconds: Math.round(renderMinutes * 60) } },
     };
+  }
+
+  /**
+   * One JPEG portrait of a single character on a neutral set, used for the
+   * character catalogue. Local only, no cost. Returns the file path.
+   */
+  async renderSnapshot(character: ShotList["characters"][number], outPath: string, opts: { set?: ShotList["scenes"][number]["set"]; width?: number; height?: number } = {}): Promise<string> {
+    const width = opts.width ?? 540;
+    const height = opts.height ?? 960;
+    const shotList = parseShotList({
+      id: `snapshot-${character.id}`,
+      title: character.name,
+      characters: [character],
+      scenes: [
+        {
+          index: 0,
+          set: opts.set ?? "living_room",
+          camera: { type: "static", target: character.id, distance: 2.3, height: 0.95, angleDeg: 8 },
+          placements: [{ characterId: character.id, position: [0, 0, 0], facingDeg: 0 }],
+          actions: [{ characterId: character.id, anim: "wave", atS: 0, durationS: 2 }],
+          lines: [],
+          sfx: [],
+        },
+      ],
+    });
+    const scene = shotList.scenes[0];
+    const timing = { sceneIndex: 0, durationS: 2, lines: [] };
+    const browser = await this.getBrowser();
+    const context = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e)));
+    await page.route(`${ORIGIN}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const file = url.pathname.startsWith("/vendor/") ? join(THREE_BUILD, url.pathname.slice("/vendor/".length)) : join(PAGE_DIR, url.pathname === "/" ? "index.html" : url.pathname.slice(1));
+      if (!existsSync(file)) return route.fulfill({ status: 404, body: "not found" });
+      return route.fulfill({ status: 200, body: await readFile(file), contentType: MIME[extname(file)] ?? "application/octet-stream" });
+    });
+    try {
+      await page.goto(`${ORIGIN}/index.html`);
+      await page.waitForFunction(() => Boolean((window as unknown as { svm?: unknown }).svm), null, { timeout: 30_000 });
+      await page.evaluate((s) => (window as unknown as { svm: { load: (x: unknown) => unknown } }).svm.load(s), { shotList, scene, timing, width: 1080, height: 1920 });
+      // t = 0.9 s: mid-wave, eyes open, mouth closed.
+      const dataUrl = await page.evaluate(() => (window as unknown as { svm: { frame: (t: number) => string } }).svm.frame(0.9));
+      if (pageErrors.length) throw new Error(`renderer page errors: ${pageErrors.join("\n")}`);
+      const full = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+      await mkdir(dirname(outPath), { recursive: true });
+      const tmp = outPath + ".full.jpg";
+      await writeFile(tmp, full);
+      await ffmpeg(["-i", tmp, "-vf", `scale=${width}:${height}`, "-q:v", "3", outPath]);
+      return outPath;
+    } finally {
+      await context.close();
+    }
   }
 
   async shutdown(): Promise<void> {

@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { CostEvent } from "@svm/engine";
 import { getDb } from "./client";
-import { costEvents, jobs, projects, projectVersions, renders, settings, styleProfiles, type JobRow, type QueueState, type Script, type SpendSettings } from "./schema";
+import { characters, costEvents, jobs, projects, projectVersions, renders, settings, styleProfiles, type JobRow, type QueueState, type Script, type SpendSettings } from "./schema";
 import type { JobType } from "./queue";
 import type { ShotList } from "@svm/engine";
 
@@ -143,6 +143,34 @@ export async function addProjectCost(id: string, usd: number): Promise<void> {
     .update(projects)
     .set({ costUsd: sql`${projects.costUsd} + ${usd.toFixed(4)}`, updatedAt: new Date() })
     .where(eq(projects.id, id));
+}
+
+/* ---------- characters ---------- */
+
+export async function listCharacters(limit = 200) {
+  return getDb().query.characters.findMany({ orderBy: desc(characters.createdAt), limit });
+}
+
+export async function getCharacter(id: string) {
+  return getDb().query.characters.findFirst({ where: eq(characters.id, id) });
+}
+
+export async function getCharactersByIds(ids: string[]) {
+  if (!ids.length) return [];
+  return getDb().query.characters.findMany({ where: inArray(characters.id, ids) });
+}
+
+export async function insertCharacter(row: typeof characters.$inferInsert) {
+  const [r] = await getDb().insert(characters).values(row).returning();
+  return r;
+}
+
+export async function updateCharacter(id: string, patch: Partial<typeof characters.$inferInsert>) {
+  await getDb().update(characters).set({ ...patch, updatedAt: new Date() }).where(eq(characters.id, id));
+}
+
+export async function deleteCharacter(id: string) {
+  await getDb().delete(characters).where(eq(characters.id, id));
 }
 
 export async function rendersForProject(projectId: string) {

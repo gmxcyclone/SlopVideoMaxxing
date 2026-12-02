@@ -99,6 +99,25 @@ export const costEvents = pgTable("cost_events", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+/** Catalogue of reusable characters. `character` is the engine Character JSON (id, name, look, voice). */
+export const characters = pgTable("characters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** Free-text description the user gave (or the script's idea of the character). */
+  description: text("description"),
+  character: jsonb("character").$type<ShotList["characters"][number]>().notNull(),
+  snapshotKey: text("snapshot_key"),
+  /** none | queued | rendering | done | failed */
+  snapshotStatus: text("snapshot_status").notNull().default("none"),
+  snapshotError: text("snapshot_error"),
+  /** manual | designed | imported */
+  source: text("source").notNull().default("manual"),
+  sourceProjectId: uuid("source_project_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+export type CharacterRow = typeof characters.$inferSelect;
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),

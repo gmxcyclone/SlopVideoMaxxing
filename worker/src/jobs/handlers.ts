@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { CostTracker, SpendCapError, parseShotList, type CostEvent, type LLMProvider, type ShotList, type StyleProfile } from "@svm/engine";
 import type { JobEnvelope, JobQueue, JobType, Script } from "@svm/db";
 import { generateIdeas, generateScript, generateShotList, type Idea } from "../story/generate";
+import { designCharacter, editCharacter } from "../story/characters";
 import type { RenderReport } from "../pipeline/render-video";
 
 /**
@@ -29,16 +30,32 @@ export interface JobDeps {
   updateRender(id: string, patch: { status?: string; mp4Key?: string | null; durationS?: number | null; costUsd?: string; report?: Record<string, unknown> | null; error?: string | null; voiceProvider?: string | null; finishedAt?: Date }): Promise<void>;
   renderVideo(opts: { shotList: ShotList; profile: StyleProfile; voice?: "auto" | "elevenlabs" | "kokoro"; outDir: string; caps: { perVideoUsd: number; perDayUsd: number; spentTodayUsd: number }; onProgress: (f: number, m?: string) => void }): Promise<{ report: RenderReport }>;
   uploadRender(localPath: string, key: string): Promise<void>;
+  // characters
+  getCharacter(id: string): Promise<{ id: string; name: string; character: CharacterT } | undefined>;
+  getCharactersByIds(ids: string[]): Promise<Array<{ id: string; name: string; character: CharacterT }>>;
+  listCharacters(): Promise<Array<{ id: string; name: string; character: CharacterT }>>;
+  insertCharacter(row: { name: string; description?: string | null; character: CharacterT; source: string; sourceProjectId?: string | null; snapshotStatus?: string }): Promise<{ id: string }>;
+  updateCharacter(id: string, patch: { name?: string; character?: CharacterT; snapshotKey?: string | null; snapshotStatus?: string; snapshotError?: string | null; description?: string | null }): Promise<void>;
+  renderSnapshot(character: CharacterT, outPath: string): Promise<string>;
+  uploadSnapshot(localPath: string, key: string): Promise<void>;
+  enqueueSnapshot(characterId: string): Promise<void>;
 }
 
+type CharacterT = ShotList["characters"][number];
+
 export interface IdeasInput { profileId: string; topic: string; n?: number }
-export interface ScriptInput { projectId: string; idea?: Idea | null }
+export interface ScriptInput { projectId: string; idea?: Idea | null; castIds?: string[] }
+export interface DesignCharacterInput { name: string; description: string; profileId?: string | null }
+export interface EditCharacterInput { characterId: string; instruction: string }
+export interface SnapshotInput { characterId: string }
 export interface ShotlistInput { projectId: string; versionId: string }
 export interface RenderInput { projectId: string; versionId: string; renderId: string; voice?: "auto" | "elevenlabs" | "kokoro" }
 
 type Handler = (job: JobEnvelope, deps: JobDeps) => Promise<Record<string, unknown> | void>;
 
-const handlers: Record<JobType, Handler> = {
+const handlers: Record<JobType, Handler> = {} as Record<JobType, Handler>;
+
+Object.assign(handlers, {
   async generate_ideas(job, deps) {
     const input = job.data as unknown as IdeasInput;
     const profile = await deps.getProfile(input.profileId);
@@ -58,14 +75,26 @@ const handlers: Record<JobType, Handler> = {
     if (!profile) throw new Error(`profile ${project.profileId} not found`);
     await deps.setProjectStatus(project.id, "scripting");
     const cost = await trackerFor(deps);
-    await deps.updateJob(job.jobId, { progress: 0.2, message: "writing the script" });
+    const castRows = input.castIds?.length ? await deps.getCharactersByIds(input.castIds) : [];
+    const cast = (input.castIds ?? []).map((id) => castRows.find((r) => r.id === id)?.character).filter((c): c is CharacterT => Boolean(c));
+    await deps.updateJob(job.jobId, { progress: 0.2, message: cast.length ? `writing the script for ${cast.map((c) => c.name).join(", ")}` : "writing the script" });
     try {
-      const script = await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost);
+      const script = await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost, cast);
       const version = await deps.createVersion(project.id, { script, shotlist: null, note: "script generated" });
       await deps.recordCostEvents(cost.events, { projectId: project.id, jobId: job.jobId });
       await deps.addProjectCost(project.id, cost.totalUsd);
+      // Characters are rendered first: any character the script invented joins the catalogue with a snapshot.
+      const known = await deps.listCharacters();
+      const added: string[] = [];
+      for (const c of script.characters) {
+        if (cast.some((k) => k.id === c.id)) continue;
+        if (known.some((k) => k.character.id === c.id && k.name === c.name)) continue;
+        const row = await deps.insertCharacter({ name: c.name, description: `From project "${project.topic}"`, character: c, source: "imported", sourceProjectId: project.id, snapshotStatus: "queued" });
+        await deps.enqueueSnapshot(row.id);
+        added.push(row.id);
+      }
       await deps.setProjectStatus(project.id, "draft");
-      return { versionId: version.id, costUsd: cost.totalUsd };
+      return { versionId: version.id, costUsd: cost.totalUsd, charactersAdded: added };
     } catch (e) {
       await deps.setProjectStatus(project.id, "draft");
       throw e;
@@ -141,6 +170,49 @@ const handlers: Record<JobType, Handler> = {
       throw e;
     }
   },
+} satisfies Partial<Record<JobType, Handler>>);
+
+handlers.design_character = async (job, deps) => {
+  const input = job.data as unknown as DesignCharacterInput;
+  const profile = input.profileId ? await deps.getProfile(input.profileId) : undefined;
+  const cost = await trackerFor(deps);
+  await deps.updateJob(job.jobId, { progress: 0.2, message: `designing ${input.name}` });
+  const character = await designCharacter(deps.llm, profile?.profile ?? null, input.name, input.description, cost);
+  const row = await deps.insertCharacter({ name: character.name, description: input.description, character, source: "designed", snapshotStatus: "queued" });
+  await deps.recordCostEvents(cost.events, { jobId: job.jobId });
+  await deps.enqueueSnapshot(row.id);
+  return { characterId: row.id, costUsd: cost.totalUsd };
+};
+
+handlers.edit_character = async (job, deps) => {
+  const input = job.data as unknown as EditCharacterInput;
+  const row = await deps.getCharacter(input.characterId);
+  if (!row) throw new Error(`character ${input.characterId} not found`);
+  const cost = await trackerFor(deps);
+  await deps.updateJob(job.jobId, { progress: 0.2, message: "applying your change" });
+  const next = await editCharacter(deps.llm, row.character, input.instruction, cost);
+  await deps.updateCharacter(row.id, { character: next, name: next.name, snapshotStatus: "queued", snapshotError: null });
+  await deps.recordCostEvents(cost.events, { jobId: job.jobId });
+  await deps.enqueueSnapshot(row.id);
+  return { characterId: row.id, costUsd: cost.totalUsd };
+};
+
+handlers.snapshot_character = async (job, deps) => {
+  const input = job.data as unknown as SnapshotInput;
+  const row = await deps.getCharacter(input.characterId);
+  if (!row) throw new Error(`character ${input.characterId} not found`);
+  await deps.updateCharacter(row.id, { snapshotStatus: "rendering", snapshotError: null });
+  try {
+    await deps.updateJob(job.jobId, { progress: 0.3, message: `rendering ${row.name}` });
+    const local = await deps.renderSnapshot(row.character, join(deps.outDir, "snapshots", `${row.id}.jpg`));
+    const key = `characters/${row.id}/${Date.now()}.jpg`;
+    await deps.uploadSnapshot(local, key);
+    await deps.updateCharacter(row.id, { snapshotKey: key, snapshotStatus: "done" });
+    return { characterId: row.id, snapshotKey: key, costUsd: 0 };
+  } catch (e) {
+    await deps.updateCharacter(row.id, { snapshotStatus: "failed", snapshotError: e instanceof Error ? e.message : String(e) });
+    throw e;
+  }
 };
 
 async function trackerFor(deps: JobDeps): Promise<CostTracker> {

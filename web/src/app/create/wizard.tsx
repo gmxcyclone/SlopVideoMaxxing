@@ -8,9 +8,13 @@ import { createProject, pollJob, requestIdeas } from "@/lib/actions";
 
 type Idea = { title: string; logline: string; hook: string; twist: string };
 
-export function CreateWizard({ profiles, initialProfileId, llm }: { profiles: Array<{ id: string; name: string; renderer: string }>; initialProfileId?: string; llm: Capability }) {
+type CastOption = { id: string; name: string; snapshotUrl: string | null; age: string };
+
+export function CreateWizard({ profiles, characters, initialProfileId, initialCast, llm }: { profiles: Array<{ id: string; name: string; renderer: string }>; characters: CastOption[]; initialProfileId?: string; initialCast: string[]; llm: Capability }) {
   const router = useRouter();
   const [profileId, setProfileId] = useState(initialProfileId ?? profiles[0].id);
+  const [cast, setCast] = useState<string[]>(initialCast.filter((id) => characters.some((c) => c.id === id)));
+  const toggleCast = (id: string) => setCast((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const [topic, setTopic] = useState("");
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [ideaJobId, setIdeaJobId] = useState<string | null>(null);
@@ -42,7 +46,7 @@ export function CreateWizard({ profiles, initialProfileId, llm }: { profiles: Ar
   const go = (idea: Idea | null) =>
     start(async () => {
       setError(null);
-      const r = await createProject(profileId, topic, idea);
+      const r = await createProject(profileId, topic, idea, cast);
       if (!r.ok) return setError(r.error);
       router.push(`/projects/${r.data.projectId}`);
     });
@@ -59,7 +63,34 @@ export function CreateWizard({ profiles, initialProfileId, llm }: { profiles: Ar
             ))}
           </select>
         </Card>
-        <Card title="2. Topic">
+        <Card title="2. Cast (optional)">
+          {characters.length === 0 ? (
+            <p className="text-xs text-foreground/60">No characters in the catalogue yet. The script will invent them, and they'll be added to the catalogue with snapshots.</p>
+          ) : (
+            <>
+              <p className="mb-2 text-xs text-foreground/60">Pick who's in it. The first pick narrates. Leave empty to let the script invent characters.</p>
+              <ul className="grid grid-cols-3 gap-2">
+                {characters.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => toggleCast(c.id)} className={`w-full overflow-hidden rounded-xl border text-left ${cast.includes(c.id) ? "border-fuchsia-500" : "border-foreground/10"}`}>
+                      {c.snapshotUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.snapshotUrl} alt={c.name} className="aspect-[9/16] w-full object-cover" />
+                      ) : (
+                        <div className="flex aspect-[9/16] items-center justify-center bg-foreground/5 text-[10px] text-foreground/50">no snapshot</div>
+                      )}
+                      <div className="truncate px-2 py-1 text-[11px]">
+                        {cast.indexOf(c.id) === 0 ? "🎙 " : ""}
+                        {c.name}
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
+        <Card title="3. Topic">
           <textarea className={`${input} min-h-[96px]`} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. Grandma catches me sneaking the last festival from the fridge" />
           {!llm.enabled && <Note kind="warn">{llm.reason}</Note>}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -86,7 +117,7 @@ export function CreateWizard({ profiles, initialProfileId, llm }: { profiles: Ar
         </Card>
         {error && <Note kind="error">{error}</Note>}
       </div>
-      <Card title="3. Pick an idea (optional)">
+      <Card title="4. Pick an idea (optional)">
         {!ideas && !ideaJobId && <p className="text-sm text-foreground/60">Ask for ideas, or skip straight to the script with your topic.</p>}
         {ideaJobId && <p className="text-sm text-foreground/60">Waiting for the worker… make sure `npm run worker` is running.</p>}
         {ideas && (

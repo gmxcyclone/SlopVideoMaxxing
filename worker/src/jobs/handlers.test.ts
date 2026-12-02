@@ -67,6 +67,18 @@ function makeDeps(over: Partial<JobDeps> = {}): JobDeps & { log: string[]; jobs:
     uploadRender: async () => {
       state.log.push("upload");
     },
+    getCharacter: async () => undefined,
+    getCharactersByIds: async () => [],
+    listCharacters: async () => [],
+    insertCharacter: async () => ({ id: "c1" }),
+    updateCharacter: async () => {},
+    renderSnapshot: async (_c, out) => out,
+    uploadSnapshot: async () => {
+      state.log.push("snapshot-upload");
+    },
+    enqueueSnapshot: async (id) => {
+      state.log.push(`snapshot:${id}`);
+    },
     ...over,
   };
   return Object.assign(deps, state);

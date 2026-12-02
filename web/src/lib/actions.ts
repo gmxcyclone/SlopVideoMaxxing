@@ -16,6 +16,7 @@ import {
   getSpendSettings,
   getVersion,
   jobsForProject,
+  listCharacters,
   PgBossQueue,
   projects,
   renders,
@@ -105,7 +106,7 @@ export async function requestIdeas(profileId: string, topic: string): Promise<Ac
   }
 }
 
-export async function createProject(profileId: string, topic: string, idea: { title: string; logline: string; hook: string; twist: string } | null): Promise<ActionResult<{ projectId: string }>> {
+export async function createProject(profileId: string, topic: string, idea: { title: string; logline: string; hook: string; twist: string } | null, castIds: string[] = []): Promise<ActionResult<{ projectId: string }>> {
   try {
     await assertAuthed();
     if (!capabilities().llm.enabled) return { ok: false, error: capabilities().llm.reason! };
@@ -113,7 +114,7 @@ export async function createProject(profileId: string, topic: string, idea: { ti
     if (!profile) return { ok: false, error: "Profile not found." };
     const title = idea?.title?.trim() || topic.trim().slice(0, 60) || "Untitled";
     const [project] = await getDb().insert(projects).values({ profileId, title, topic: topic.trim(), status: "draft" }).returning();
-    await enqueue("generate_script", { projectId: project.id, idea }, { projectId: project.id });
+    await enqueue("generate_script", { projectId: project.id, idea, castIds }, { projectId: project.id });
     return { ok: true, data: { projectId: project.id } };
   } catch (e) {
     return fail(e);
@@ -140,6 +141,8 @@ export interface ProjectView {
   versions: ProjectVersionRow[];
   jobs: JobRow[];
   renders: Array<RenderRow & { url: string | null }>;
+  /** Catalogue entries matching the script's characters, with snapshots. */
+  cast: Array<{ id: string; characterId: string; name: string; snapshotUrl: string | null; snapshotStatus: string }>;
   queue: { paused: boolean; reason?: string };
   capabilities: ReturnType<typeof capabilities>;
 }
@@ -157,7 +160,21 @@ export async function getProjectView(projectId: string): Promise<ActionResult<Pr
     const withUrls = await Promise.all(
       renderRows.map(async (r) => ({ ...r, url: r.mp4Key && r.status === "done" ? await blob.url(r.mp4Key).catch(() => null) : null })),
     );
-    return { ok: true, data: { project, profile, version, versions, jobs, renders: withUrls, queue, capabilities: capabilities() } };
+    const scriptChars = version?.script?.characters ?? [];
+    const all = scriptChars.length ? await listCharacters() : [];
+    const cast = await Promise.all(
+      scriptChars.map(async (c) => {
+        const row = all.find((k) => k.character.id === c.id && k.name === c.name) ?? all.find((k) => k.character.id === c.id);
+        return {
+          id: row?.id ?? "",
+          characterId: c.id,
+          name: c.name,
+          snapshotStatus: row?.snapshotStatus ?? "none",
+          snapshotUrl: row?.snapshotKey && row.snapshotStatus === "done" ? await blob.url(row.snapshotKey).catch(() => null) : null,
+        };
+      }),
+    );
+    return { ok: true, data: { project, profile, version, versions, jobs, renders: withUrls, cast, queue, capabilities: capabilities() } };
   } catch (e) {
     return fail(e);
   }

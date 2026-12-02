@@ -2,7 +2,13 @@ import { join } from "node:path";
 import { capabilities, env, OUT_DIR } from "./env";
 import {
   addProjectCost,
+  createJob,
   createVersion,
+  getCharacter,
+  getCharactersByIds,
+  insertCharacter,
+  listCharacters,
+  updateCharacter,
   getBlobStore,
   getProfile,
   getProject,
@@ -23,7 +29,8 @@ import {
 import { eq } from "drizzle-orm";
 import { anthropic } from "./providers/llm/anthropic";
 import { renderVideo } from "./pipeline/render-video";
-import { shutdownRenderers } from "./render/index";
+import { renderers, shutdownRenderers } from "./render/index";
+import type { LowPolyRenderer } from "./render/lowpoly/renderer";
 import { kokoro } from "./providers/voice/index";
 import { makeJobRunner, type JobDeps } from "./jobs/handlers";
 
@@ -44,6 +51,7 @@ async function main() {
   await blob.ensureBucket();
   const queue = new PgBossQueue();
   await queue.start();
+  const lowpoly = renderers.lowpoly3d as LowPolyRenderer;
 
   const deps: JobDeps = {
     llm: anthropic,
@@ -68,10 +76,23 @@ async function main() {
     uploadRender: async (localPath, key) => {
       await blob.put(key, localPath, "video/mp4");
     },
+    getCharacter,
+    getCharactersByIds,
+    listCharacters,
+    insertCharacter: async (row) => insertCharacter(row),
+    updateCharacter,
+    renderSnapshot: (character, outPath) => lowpoly.renderSnapshot(character, outPath),
+    uploadSnapshot: async (localPath, key) => {
+      await blob.put(key, localPath, "image/jpeg");
+    },
+    enqueueSnapshot: async (characterId) => {
+      const job = await createJob("snapshot_character", { characterId });
+      await queue.send("snapshot_character", { jobId: job.id, type: "snapshot_character", data: { characterId } });
+    },
   };
   const run = makeJobRunner(deps);
   for (const type of JOB_TYPES) {
-    await queue.work(type, (job: JobEnvelope) => run(job), { concurrency: type === "render_video" ? 1 : 2 });
+    await queue.work(type, (job: JobEnvelope) => run(job), { concurrency: type === "render_video" || type === "snapshot_character" ? 1 : 2 });
   }
   const state = await getQueueState();
   console.log(`\nlistening for jobs: ${JOB_TYPES.join(", ")}${state.paused ? `\nQUEUE IS PAUSED: ${state.reason ?? ""} (resume from Settings)` : ""}`);

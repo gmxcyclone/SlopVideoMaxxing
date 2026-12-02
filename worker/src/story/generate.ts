@@ -22,21 +22,26 @@ Each idea must have a different premise and a different twist. Return JSON: [{"t
   return ideas.slice(0, n).map((i) => ({ title: String(i.title ?? ""), logline: String(i.logline ?? ""), hook: String(i.hook ?? ""), twist: String(i.twist ?? "") }));
 }
 
-export async function generateScript(llm: LLMProvider, profile: StyleProfile, topic: string, idea: Idea | null, cost: CostTracker): Promise<Script> {
+export async function generateScript(llm: LLMProvider, profile: StyleProfile, topic: string, idea: Idea | null, cost: CostTracker, cast: ShotListT["characters"] = []): Promise<Script> {
   const system = `You are a short-form video writer. ${ORIGINALITY_RULES}\n\n${profileBrief(profile)}\n\n${CHARACTER_SCHEMA}`;
   const wordsTarget = Math.round(((profile.structure.lengthS.min + profile.structure.lengthS.max) / 2) * 2.4);
+  const castNote = cast.length
+    ? `\nCAST (use these exact Character objects verbatim in "characters", same ids; the first one is the narrator; invent at most one extra character only if the story needs it):\n${JSON.stringify(cast)}`
+    : "\nUse 2 or 3 characters. The narrator is the main character and speaks most lines.";
   const user = `Write the script for one video.
 Topic: "${topic}"${idea ? `\nChosen idea: ${JSON.stringify(idea)}` : ""}
-Target: about ${wordsTarget} spoken words total, in ${profile.structure.language}, ${profile.structure.tone}. Follow the beats ${profile.structure.beats.join(" → ")}. First line is the hook. Last line should ${profile.structure.endingDevice}.
-Use 2 or 3 characters. The narrator is the main character and speaks most lines.
+Target: about ${wordsTarget} spoken words total, in ${profile.structure.language}, ${profile.structure.tone}. Follow the beats ${profile.structure.beats.join(" → ")}. First line is the hook. Last line should ${profile.structure.endingDevice}.${castNote}
 Return JSON: { "title", "hook", "beats": [string per beat, one sentence each], "characters": [Character...], "lines": [ { "characterId", "text" (≤ 140 chars, one sentence or two short ones), "emotion": one of neutral|happy|sad|angry|scared|surprised|smug|confused } ], "notes": "one line on the comedic engine" }`;
   const script = await llm.completeJson<Script>({ system, messages: [{ role: "user", content: user }], maxTokens: 4000 }, cost);
   const chars = ShotList.shape.characters.safeParse(script.characters);
   if (!chars.success) throw new Error(`script characters invalid: ${JSON.stringify(chars.error.issues.slice(0, 3))}`);
   if (!Array.isArray(script.lines) || script.lines.length < 3) throw new Error("script has too few lines");
-  const ids = new Set(chars.data.map((c) => c.id));
+  // Pinned cast members keep their exact catalogue look/voice even if the model paraphrased them.
+  const merged = chars.data.map((c) => cast.find((k) => k.id === c.id) ?? c);
+  for (const k of cast) if (!merged.some((c) => c.id === k.id)) merged.unshift(k);
+  const ids = new Set(merged.map((c) => c.id));
   for (const l of script.lines) if (!ids.has(l.characterId)) throw new Error(`script line references unknown character ${l.characterId}`);
-  return { ...script, characters: chars.data, title: String(script.title ?? idea?.title ?? topic), hook: String(script.hook ?? script.lines[0]?.text ?? ""), beats: Array.isArray(script.beats) ? script.beats.map(String) : [] };
+  return { ...script, characters: merged, title: String(script.title ?? idea?.title ?? topic), hook: String(script.hook ?? script.lines[0]?.text ?? ""), beats: Array.isArray(script.beats) ? script.beats.map(String) : [] };
 }
 
 export async function generateShotList(llm: LLMProvider, profile: StyleProfile, script: Script, cost: CostTracker): Promise<ShotListT> {
