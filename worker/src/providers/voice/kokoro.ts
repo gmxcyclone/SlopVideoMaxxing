@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -108,6 +109,7 @@ export class KokoroVoiceProvider implements VoiceProvider {
       if (await this.ping()) return; // already running (another process or a previous run)
       const cfgPath = resolve(CACHE_DIR, "headtts-node.json");
       await mkdir(CACHE_DIR, { recursive: true });
+      const voiceDir = await ensureVoices();
       const cfg = {
         server: { port: PORT, certFile: null, keyFile: null, websocket: false, rest: true, connectionTimeout: 20000, corsOrigin: "*" },
         tts: {
@@ -121,7 +123,7 @@ export class KokoroVoiceProvider implements VoiceProvider {
           audioSampleRate: 24000,
           languages: ["en-us"],
           dictionaryPath: resolve(HEADTTS_DIR, "dictionaries").replace(/\\/g, "/"),
-          voicePath: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/main/voices/",
+          voicePath: voiceDir.replace(/\\/g, "/"),
           voices: VOICES.map((v) => v.id),
           deltaStart: -10,
           deltaEnd: 10,
@@ -174,6 +176,22 @@ export class KokoroVoiceProvider implements VoiceProvider {
     this.proc = null;
     this.ready = null;
   }
+}
+
+const VOICE_BASE_URL = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/main/voices/";
+
+/** HeadTTS reads voice style vectors from disk; fetch them once into the cache. */
+async function ensureVoices(): Promise<string> {
+  const dir = resolve(CACHE_DIR, "kokoro-voices");
+  await mkdir(dir, { recursive: true });
+  for (const v of VOICES) {
+    const file = resolve(dir, `${v.id}.bin`);
+    if (existsSync(file) && statSync(file).size > 10_000) continue;
+    const res = await fetch(VOICE_BASE_URL + `${v.id}.bin`);
+    if (!res.ok) throw new Error(`could not download Kokoro voice ${v.id}: ${res.status}`);
+    await writeFile(file, Buffer.from(await res.arrayBuffer()));
+  }
+  return dir;
 }
 
 /** Split on sentence boundaries so each chunk stays under the server limit. */

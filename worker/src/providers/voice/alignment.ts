@@ -69,11 +69,13 @@ export function headttsToTimings(msg: {
   vtimes?: number[];
   vdurations?: number[];
 }): { words: WordTiming[]; visemes: VisemeTiming[] } {
-  const words: WordTiming[] = (msg.words ?? []).map((text, i) => ({
-    text,
-    startS: (msg.wtimes?.[i] ?? 0) / 1000,
-    endS: ((msg.wtimes?.[i] ?? 0) + (msg.wdurations?.[i] ?? 0)) / 1000,
-  }));
+  const words: WordTiming[] = (msg.words ?? [])
+    .map((text, i) => ({
+      text: text.trim(),
+      startS: (msg.wtimes?.[i] ?? 0) / 1000,
+      endS: ((msg.wtimes?.[i] ?? 0) + (msg.wdurations?.[i] ?? 0)) / 1000,
+    }))
+    .filter((w) => w.text.length > 0);
   const visemes: VisemeTiming[] = (msg.visemes ?? []).map((id, i) => ({
     id: (VALID_VISEMES.has(id) ? id : "sil") as VisemeId,
     startS: (msg.vtimes?.[i] ?? 0) / 1000,

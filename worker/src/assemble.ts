@@ -34,7 +34,7 @@ export async function assembleVideo(timed: TimedShotList, clips: SceneClip[], wo
   const filters: string[] = [];
   const voiceLabels: string[] = [];
   const sfxLabels: string[] = [];
-  let n = 0;
+  let n = 1; // input 0 is the concatenated video
   const addInput = (path: string, extra: string[] = []) => {
     inputs.push(...extra, "-i", path);
     return n++;
@@ -85,8 +85,9 @@ export async function assembleVideo(timed: TimedShotList, clips: SceneClip[], wo
   if (musicLabel) {
     if (voiceLabels.length) {
       // Duck music under the voice bus.
-      filters.push(`[voice]asplit=2[voice][voicesc]`);
+      filters.push(`[voice]asplit=2[voice2][voicesc]`);
       filters.push(`${musicLabel}[voicesc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400:makeup=1[mduck]`);
+      mixParts[mixParts.indexOf("[voice]")] = "[voice2]";
       mixParts.push("[mduck]");
     } else mixParts.push(musicLabel);
   }

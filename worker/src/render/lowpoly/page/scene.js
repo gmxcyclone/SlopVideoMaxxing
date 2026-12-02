@@ -209,9 +209,18 @@ function buildCharacter(c) {
   }
   torso.add(bodyMesh);
   if (look.outfit.accentColor) {
-    const stripe = box(bodyW * 1.02, bodyH * 0.18, bodyW * 0.62, look.outfit.accentColor);
-    stripe.position.y = bodyH * 0.55;
-    torso.add(stripe);
+    if (look.outfit.top === "dress") {
+      // Belt: a thin band following the cone at waist height.
+      const y = bodyH * 0.72;
+      const r = bodyW * 0.75 * (1 - (y - bodyH * 0.5 + bodyH * 0.625) / (bodyH * 1.25)) + 0.01;
+      const belt = cyl(r + 0.012, r + 0.03, bodyH * 0.1, look.outfit.accentColor, 8);
+      belt.position.y = y;
+      torso.add(belt);
+    } else {
+      const stripe = box(bodyW * 1.02, bodyH * 0.16, bodyW * 0.62, look.outfit.accentColor);
+      stripe.position.y = bodyH * 0.55;
+      torso.add(stripe);
+    }
   }
   if (look.outfit.top === "vest" || look.outfit.top === "tshirt") {
     // skin showing at neck/arms handled by arm color below
@@ -265,11 +274,15 @@ function buildCharacter(c) {
   browR.position.x = headR * 0.32;
   head.add(browL, browR);
   const mouth = new THREE.Group();
-  mouth.position.set(0, -headR * 0.32, headR * 0.9);
-  const lips = box(headR * 0.34, headR * 0.06, headR * 0.06, "#5a2a22");
-  const inner = box(headR * 0.3, headR * 0.3, headR * 0.08, "#3a0f0f");
-  inner.position.y = -headR * 0.12;
+  mouth.position.set(0, -headR * 0.36, headR * 0.88);
+  const lips = box(headR * 0.5, headR * 0.09, headR * 0.08, "#5a2a22");
+  const inner = box(headR * 0.44, headR * 0.42, headR * 0.1, "#3a0f0f");
+  inner.position.y = -headR * 0.16;
   inner.scale.y = 0.05;
+  const tongue = box(headR * 0.26, headR * 0.1, headR * 0.06, "#c04a5a");
+  tongue.position.set(0, -headR * 0.3, headR * 0.02);
+  inner.add(tongue);
+  tongue.scale.y = 1;
   mouth.add(lips, inner);
   head.add(mouth);
 
@@ -341,16 +354,24 @@ function buildCharacter(c) {
   const cols = look.outfit.hatColors.length ? look.outfit.hatColors : ["#333333"];
   switch (look.outfit.hat) {
     case "beanie": {
+      // Snug striped beanie: a flattened dome plus thin bands hugging the skull.
       const n = cols.length;
+      const domeY = 0.45;
+      const domeR = 1.05;
+      const domeSy = 0.72;
+      const dome = sphere(headR * domeR, cols[n - 1], 9);
+      dome.position.y = headR * domeY;
+      dome.scale.set(1, domeSy, 1);
+      hat.add(dome);
+      // Bands wrap the lower part of the dome, bottom color first.
       for (let i = 0; i < n; i++) {
-        const ring = cyl(headR * (1.05 - i * 0.12), headR * (1.08 - i * 0.12), headR * 0.28, cols[i], 9);
-        ring.position.y = headR * (0.55 + i * 0.26);
+        const y = domeY - 0.08 + i * 0.2;
+        const h = (y - domeY) / (domeR * domeSy);
+        const r = headR * domeR * Math.sqrt(Math.max(0.05, 1 - h * h)) + headR * 0.025;
+        const ring = cyl(r, r, headR * 0.2, cols[i], 10);
+        ring.position.y = headR * y;
         hat.add(ring);
       }
-      const top = sphere(headR * 0.55, cols[n - 1], 7);
-      top.position.y = headR * (0.55 + n * 0.26);
-      top.scale.set(1, 0.6, 1);
-      hat.add(top);
       hair.visible = look.hair.style === "braids";
       break;
     }
@@ -365,14 +386,17 @@ function buildCharacter(c) {
       break;
     }
     case "headwrap": {
-      const wrap = sphere(headR * 1.08, cols[0], 8);
-      wrap.position.y = headR * 0.25;
-      wrap.scale.set(1, 0.85, 1);
-      const knot = sphere(headR * 0.3, cols[0], 5);
-      knot.position.set(headR * 0.5, headR * 1.05, -headR * 0.2);
+      // Sits on the crown, above the brow line; knot at the front-side.
+      const wrap = sphere(headR * 1.05, cols[0], 8);
+      wrap.position.y = headR * 0.45;
+      wrap.scale.set(1, 0.62, 1);
+      const band = cyl(headR * 1.02, headR * 1.05, headR * 0.22, cols[0], 10);
+      band.position.y = headR * 0.5;
+      const knot = sphere(headR * 0.22, cols[0], 5);
+      knot.position.set(headR * 0.55, headR * 0.72, headR * 0.65);
       const knot2 = knot.clone();
-      knot2.position.x = headR * 0.85;
-      hat.add(wrap, knot, knot2);
+      knot2.position.set(headR * 0.8, headR * 0.6, headR * 0.5);
+      hat.add(wrap, band, knot, knot2);
       hair.visible = false;
       break;
     }
@@ -517,10 +541,13 @@ function applyAction(rig, anim, local, w, t) {
       add(rig.armR, "x", Math.sin(local * 12) * 0.4);
       break;
     case "arms_crossed":
-      add(rig.armL, "x", -1.4);
-      add(rig.armR, "x", -1.4);
-      add(rig.armL, "z", 0.9);
-      add(rig.armR, "z", -0.9);
+      // Forearms fold in front of the chest: swing forward, then inward, elbows low.
+      add(rig.armL, "x", -1.15);
+      add(rig.armR, "x", -1.15);
+      add(rig.armL, "z", 0.55);
+      add(rig.armR, "z", -0.55);
+      add(rig.armL, "y", 0.6);
+      add(rig.armR, "y", -0.6);
       add(rig.head, "z", -0.08);
       break;
     case "sit":
@@ -666,7 +693,7 @@ function drawCaptions(t) {
     ctx2d.font = `bold ${size}px ${cs.font}`;
     total = measure();
   }
-  const y = cs.position === "upper" ? H * 0.28 : cs.position === "lower" ? H * 0.78 : H * 0.56;
+  const y = cs.position === "upper" ? H * 0.28 : cs.position === "lower" ? H * 0.8 : H * 0.62;
   let x = (W - total) / 2;
   ctx2d.textBaseline = "middle";
   ctx2d.lineJoin = "round";
