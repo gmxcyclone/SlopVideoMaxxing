@@ -31,7 +31,7 @@ export const VOCAB = {
 
 export const CHARACTER_SCHEMA = `Character JSON:
 { "id": "short_snake_case", "name": "Display Name",
-  "look": { "age": "baby|child|adult|elder", "skin": "#rrggbb", "hair": { "style": one of ${JSON.stringify(VOCAB.hair)}, "color": "#rrggbb" },
+  "look": { "age": "baby|child|adult|elder", "skin": "#rrggbb", "hair": { "style": one of ${JSON.stringify(VOCAB.hair)}, "color": "#rrggbb", "volume": 0.5–3 (1 normal, 2 big, 3 huge/exaggerated) },
             "outfit": { "top": one of ${JSON.stringify(VOCAB.tops)}, "topColor": "#rrggbb", "accentColor"?: "#rrggbb", "bottomColor"?: "#rrggbb", "hat": one of ${JSON.stringify(VOCAB.hats)}, "hatColors": ["#rrggbb", ...up to 3], "glasses": boolean, "shoesColor"?: "#rrggbb" },
             "build": { "scale": 0.3–2 (baby ≈ 0.6, adult 1, elder 0.95), "headScale": 0.5–2.5 (baby ≈ 1.6), "bodyWidth": 0.5–2, "legLength": 0.3–1.5 (baby ≈ 0.55) } },
   "voice": { "provider": "auto", "voiceId": {}, "traits": { "gender": "male|female|neutral", "pitch": "low|medium|high", "pace": "slow|medium|fast", "energy": "calm|medium|high", "accent": "string" } } }`;

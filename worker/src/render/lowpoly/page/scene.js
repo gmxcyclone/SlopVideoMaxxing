@@ -395,11 +395,56 @@ function buildCharacter(c) {
         hair.add(sp);
       }
       break;
+    case "high_top": { // tall flat-top box
+      hair.add(capOf(1.03, 0.6, 0.3));
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.95, headR * 1.02, headR * 1.3, 8), mat(hc));
+      top.position.set(0, headR * 1.2, -headR * 0.1);
+      hair.add(top);
+      break;
+    }
+    case "puffs": { // two big afro puffs
+      hair.add(capOf(1.03, 0.7, 0.22));
+      for (const sx of [-1, 1]) {
+        const puff = sphere(headR * 0.75, hc, 8);
+        puff.position.set(sx * headR * 0.85, headR * 1.05, -headR * 0.15);
+        hair.add(puff);
+      }
+      break;
+    }
+    case "bantu_knots": {
+      hair.add(capOf(1.03, 0.7, 0.22));
+      ring(7, (a, i) => {
+        const k = sphere(headR * 0.26, hc, 6);
+        const rr = i % 2 ? 0.45 : 0.78;
+        k.position.set(Math.cos(a) * headR * rr, headR * (1.05 + (i % 2) * 0.15), Math.sin(a) * headR * rr - headR * 0.12);
+        hair.add(k);
+      });
+      break;
+    }
+    case "long_braids": { // chest-length braids with bead ends
+      hair.add(capOf(1.03, 0.74, 0.2));
+      ring(10, (a) => {
+        const br = cyl(headR * 0.085, headR * 0.075, headR * 2.0, hc, 5);
+        br.position.set(Math.cos(a) * headR * 0.85, -headR * 0.5, Math.sin(a) * headR * 0.85 - headR * 0.25);
+        hair.add(br);
+        const bead = sphere(headR * 0.1, "#f2b705", 5);
+        bead.position.set(Math.cos(a) * headR * 0.85, -headR * 1.5, Math.sin(a) * headR * 0.85 - headR * 0.25);
+        hair.add(bead);
+      });
+      break;
+    }
     case "bald":
     default:
       break;
   }
-  head.add(hair);
+  // Volume: scale the whole hairdo about the crown so big styles grow outward and upward.
+  const vol = look.hair.volume ?? 1;
+  const hairScaled = new THREE.Group();
+  hairScaled.position.y = headR * 0.3;
+  hair.position.y = -headR * 0.3;
+  hairScaled.scale.set(0.75 + vol * 0.25, 0.55 + vol * 0.45, 0.75 + vol * 0.25);
+  hairScaled.add(hair);
+  head.add(hairScaled);
 
   // hats
   const hat = new THREE.Group();

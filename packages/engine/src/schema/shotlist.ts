@@ -12,14 +12,19 @@ export const Vec3 = z.tuple([z.number(), z.number(), z.number()]);
 export type Vec3 = z.infer<typeof Vec3>;
 
 export const AgeGroup = z.enum(["baby", "child", "adult", "elder"]);
-export const HairStyle = z.enum(["bald", "short", "fade", "spiky", "afro", "curly", "twists", "cornrows", "bun", "ponytail", "braids", "locs", "mohawk"]);
+export const HairStyle = z.enum(["bald", "short", "fade", "spiky", "afro", "curly", "twists", "cornrows", "bun", "ponytail", "braids", "locs", "mohawk", "high_top", "puffs", "bantu_knots", "long_braids"]);
 export const TopStyle = z.enum(["onesie", "vest", "tshirt", "shirt", "dress", "hoodie"]);
 export const HatStyle = z.enum(["none", "beanie", "cap", "headwrap", "bonnet"]);
 
 export const CharacterLook = z.object({
   age: AgeGroup,
   skin: Hex,
-  hair: z.object({ style: HairStyle, color: Hex }),
+  hair: z.object({
+    style: HairStyle,
+    color: Hex,
+    /** Size multiplier for the style: 1 = normal, 2 = big, 3 = cartoonishly huge. */
+    volume: z.number().min(0.5).max(3).default(1),
+  }),
   outfit: z.object({
     top: TopStyle,
     topColor: Hex,
