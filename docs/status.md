@@ -1,6 +1,6 @@
 # Status: what works, what is stubbed, what is fragile, what it costs
 
-Updated 2026-12-02 (Milestone 1).
+Updated 2026-12-02 (Milestone 1 complete).
 
 ## Works (verified by running it)
 
@@ -14,8 +14,8 @@ Updated 2026-12-02 (Milestone 1).
 
 | Item | State |
 |---|---|
-| Generative renderer (Higgsfield) | Interface, status and cost estimate only. `renderScene` throws "not implemented (Milestone 2)". |
-| ElevenLabs voice | Implemented against the documented REST API but **not yet run**: no key on this machine. First real call is Milestone 1's second render. |
+| Generative renderer (Higgsfield) | Interface, status and cost estimate only. `renderScene` throws "not implemented (Milestone 2)". SDK installed and credentials wired; the Seedance 2.5 test request was rejected with **"Not enough credits"**, so no generation has been verified yet. |
+| ElevenLabs voice | **Works.** Demo rendered with `eleven_multilingual_v2` + timestamps: 27.6 s video, 359 characters billed, $0.079 at list price, 89 s wall time. Voice picked by traits from the account's stock voices; no Caribbean-accent stock voice was found, so accent matching is approximate. |
 | Job queue (pg-boss), database, object storage | Not started. `npm run worker` exits with a clear message. Milestone 3. |
 | Web UI beyond login | Not started. Milestone 3. |
 | LLM script / shot list / edits / reference analysis | Not started. Milestones 3–5. |
@@ -37,7 +37,7 @@ Updated 2026-12-02 (Milestone 1).
 | Path | Voice | Render | LLM | Total |
 |---|---|---|---|---|
 | Renderer A + Kokoro (measured) | $0 | $0 (2 min CPU) | n/a yet | **$0.00** |
-| Renderer A + ElevenLabs (estimate, ~480 chars) | $0.05–0.11 | $0 | $0.03–0.08 (from M3) | **$0.08–0.19** |
+| Renderer A + ElevenLabs (measured, 359 chars) | $0.079 | $0 | n/a yet | **$0.08** |
 | Renderer B Kling 2.5 (estimate, 33 s) | as above | $1.04 + character sheets | as above | **≈ $1.20–1.60** |
 | Renderer B Seedance 2.5 (estimate) | as above | $3.88 | as above | **≈ $4–4.50** |
 

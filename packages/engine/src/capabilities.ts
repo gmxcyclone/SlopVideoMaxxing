@@ -24,15 +24,20 @@ export interface Capabilities {
 
 /** HF_CREDENTIALS="id:secret" (official SDK form), or the split HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET pair. */
 export function hasHiggsfieldCredentials(env: Record<string, string | undefined>): boolean {
-  const combined = env.HF_CREDENTIALS?.trim();
-  if (combined && combined.includes(":") && !combined.startsWith(":") && !combined.endsWith(":")) return true;
-  return Boolean(env.HIGGSFIELD_KEY_ID?.trim() && env.HIGGSFIELD_KEY_SECRET?.trim());
+  return higgsfieldCredentials(env) !== null;
 }
 
 /** Returns the SDK-form credential string without ever logging it. */
 export function higgsfieldCredentials(env: Record<string, string | undefined>): string | null {
-  const combined = env.HF_CREDENTIALS?.trim();
-  if (combined && combined.includes(":")) return combined;
+  const wellFormed = (s: string | undefined) => {
+    const v = s?.trim();
+    if (!v) return null;
+    const i = v.indexOf(":");
+    return i > 0 && i < v.length - 1 ? v : null;
+  };
+  // HF_CREDENTIALS="id:secret", or the whole pair pasted into HIGGSFIELD_KEY_ID.
+  const combined = wellFormed(env.HF_CREDENTIALS) ?? wellFormed(env.HIGGSFIELD_KEY_ID);
+  if (combined) return combined;
   const id = env.HIGGSFIELD_KEY_ID?.trim();
   const secret = env.HIGGSFIELD_KEY_SECRET?.trim();
   return id && secret ? `${id}:${secret}` : null;

@@ -23,6 +23,7 @@ describe("capabilities", () => {
     expect(computeCapabilities({ HF_CREDENTIALS: "id:secret" }).rendererGenerative.enabled).toBe(true);
     expect(computeCapabilities({ HF_CREDENTIALS: "idsecret" }).rendererGenerative.enabled).toBe(false);
     expect(computeCapabilities({ HF_CREDENTIALS: "id:" }).rendererGenerative.enabled).toBe(false);
+    expect(computeCapabilities({ HIGGSFIELD_KEY_ID: "id:secret" }).rendererGenerative.enabled).toBe(true);
   });
 
   it("treats whitespace-only keys as missing", () => {
