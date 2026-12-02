@@ -147,8 +147,8 @@ export function Workspace({ initial }: { initial: ProjectView }) {
                 Your render · {lastRender.durationS?.toFixed(1)} s · voice {lastRender.voiceProvider} · ${Number(lastRender.costUsd).toFixed(3)}
                 {(lastRender.report as { voiceNote?: string } | null)?.voiceNote ? ` · ${(lastRender.report as { voiceNote?: string }).voiceNote}` : ""}
               </div>
-              <video controls className="mx-auto max-h-[640px] rounded-xl border border-foreground/10" src={lastRender.url!} />
-              <a href={lastRender.url!} download className={`${btn} mt-3 inline-block`}>
+              <video controls preload="metadata" className="mx-auto max-h-[640px] rounded-xl border border-foreground/10" src={`/api/renders/${lastRender.id}`} />
+              <a href={`/api/renders/${lastRender.id}?download=1`} className={`${btn} mt-3 inline-block`}>
                 Download MP4
               </a>
             </div>
@@ -170,8 +170,8 @@ export function Workspace({ initial }: { initial: ProjectView }) {
                   {new Date(r.createdAt).toLocaleString()} · {r.renderer} · {r.voiceProvider ?? "—"} · ${Number(r.costUsd).toFixed(3)}
                 </span>
                 <span className="flex items-center gap-2">
-                  {r.url && (
-                    <a href={r.url} download className="underline">
+                  {r.status === "done" && (
+                    <a href={`/api/renders/${r.id}?download=1`} className="underline">
                       download
                     </a>
                   )}

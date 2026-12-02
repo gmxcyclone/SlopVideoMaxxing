@@ -144,7 +144,9 @@ export const SfxCue = z.object({
 export const CaptionStyle = z.object({
   font: z.string().default("Impact, 'Arial Black', sans-serif"),
   sizePx: z.number().min(20).max(200).default(84),
-  position: z.enum(["upper", "center", "lower"]).default("center"),
+  position: z.enum(["upper", "center", "lower"]).default("lower"),
+  /** Burn the scene-0 hook text as a white banner at the top. Off by default: it reads as a second caption. */
+  showHookOverlay: z.boolean().default(false),
   color: Hex.default("#ffffff"),
   highlightColor: Hex.default("#ffe600"),
   strokeColor: Hex.default("#000000"),

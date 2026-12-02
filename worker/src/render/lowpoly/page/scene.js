@@ -745,7 +745,7 @@ function drawCaptions(t) {
     ctx2d.font = `bold ${size}px ${cs.font}`;
     total = measure();
   }
-  const y = cs.position === "upper" ? H * 0.28 : cs.position === "lower" ? H * 0.8 : H * 0.62;
+  const y = cs.position === "upper" ? H * 0.28 : cs.position === "lower" ? H * 0.78 : H * 0.62;
   let x = (W - total) / 2;
   ctx2d.textBaseline = "middle";
   ctx2d.lineJoin = "round";
@@ -769,7 +769,7 @@ function drawCaptions(t) {
 
 function drawOverlay(t) {
   const text = spec.scene.overlayText;
-  if (!text || t > 2.2) return;
+  if (!text || t > 2.2 || !spec.shotList.captionStyle.showHookOverlay) return;
   const alpha = t > 1.8 ? 1 - (t - 1.8) / 0.4 : t < 0.2 ? t / 0.2 : 1;
   ctx2d.save();
   ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha));

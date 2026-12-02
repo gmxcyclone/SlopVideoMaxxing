@@ -24,7 +24,7 @@ export const demoStyleProfile: StyleProfileInput = {
     cameraMovement: "slow push-in on the narrator, static on replies",
     lighting: "warm key, soft fill",
   },
-  captions: { sizePx: 88, position: "center", highlightColor: "#ffe600", strokePx: 10, wordsPerScreen: 3, uppercase: true },
+  captions: { sizePx: 88, position: "lower", highlightColor: "#ffe600", strokePx: 10, wordsPerScreen: 3, uppercase: true, showHookOverlay: false },
   audio: {
     narratorTraits: { gender: "male", pitch: "high", pace: "fast", energy: "high", accent: "jamaican" },
     // Pinned cast (ElevenLabs library voices, Jamaican accent). Chosen by the user on 2026-12-02.

@@ -36,7 +36,7 @@ export const demoShotList: ShotListInput = {
   ],
   captionStyle: {
     sizePx: 88,
-    position: "center",
+    position: "lower",
     color: "#ffffff",
     highlightColor: "#ffe600",
     strokePx: 10,
