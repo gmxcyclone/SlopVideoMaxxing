@@ -17,19 +17,24 @@ export function Workspace({ initial }: { initial: ProjectView }) {
 
   const activeJob = view.jobs.find((j) => j.status === "running" || j.status === "queued");
 
+  /** Apply a fresh view; when the current version changed, reload both editors from it. */
+  const applyView = (data: ProjectView) => {
+    setView(data);
+    if (data.version && data.version.id !== editedVersion) {
+      setScriptText(data.version.script ? JSON.stringify(data.version.script, null, 2) : "");
+      setShotText(data.version.shotlist ? JSON.stringify(data.version.shotlist, null, 2) : "");
+      setEditedVersion(data.version.id);
+    }
+  };
+
   // Poll while something is running; refresh editors when a new version lands.
   useEffect(() => {
     const t = setInterval(async () => {
       const r = await getProjectView(view.project.id);
-      if (!r.ok) return;
-      setView(r.data);
-      if (r.data.version && r.data.version.id !== editedVersion) {
-        setScriptText(r.data.version.script ? JSON.stringify(r.data.version.script, null, 2) : "");
-        setShotText(r.data.version.shotlist ? JSON.stringify(r.data.version.shotlist, null, 2) : "");
-        setEditedVersion(r.data.version.id);
-      }
+      if (r.ok) applyView(r.data);
     }, activeJob ? 2500 : 10000);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.project.id, activeJob, editedVersion]);
 
   const act = (fn: () => Promise<{ ok: true; data: unknown } | { ok: false; error: string }>, okText: string) =>
@@ -37,7 +42,7 @@ export function Workspace({ initial }: { initial: ProjectView }) {
       const r = await fn();
       setMsg(r.ok ? { kind: "ok", text: okText } : { kind: "error", text: r.error });
       const v = await getProjectView(view.project.id);
-      if (v.ok) setView(v.data);
+      if (v.ok) applyView(v.data);
     });
 
   const caps = view.capabilities;
