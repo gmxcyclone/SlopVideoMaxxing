@@ -440,7 +440,8 @@ function buildCharacter(c) {
   // Volume: scale the whole hairdo about the crown so big styles grow outward and upward.
   const vol = look.hair.volume ?? 1;
   const hairScaled = new THREE.Group();
-  hairScaled.position.y = headR * 0.3;
+  // Big volumes also lift slightly so the hairdo grows up and out rather than over the eyes.
+  hairScaled.position.y = headR * (0.3 + 0.14 * Math.max(0, vol - 1));
   hair.position.y = -headR * 0.3;
   hairScaled.scale.set(0.75 + vol * 0.25, 0.55 + vol * 0.45, 0.75 + vol * 0.25);
   hairScaled.add(hair);
