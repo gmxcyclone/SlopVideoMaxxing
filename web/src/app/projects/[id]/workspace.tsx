@@ -1,41 +1,40 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import type { ShotList } from "@svm/engine";
+import type { Script } from "@svm/db";
 import { Card, Note, StatusPill, btn, btnGhost, input, mono } from "@/components/ui";
 import { getProjectView, requestRender, requestShotlist, restoreVersion, saveScript, saveShotlist, type ProjectView } from "@/lib/actions";
+import { ScriptEditor } from "./script-editor";
+import { ShotlistEditor } from "./shotlist-editor";
 
 type Voice = "auto" | "elevenlabs" | "kokoro";
 
 export function Workspace({ initial }: { initial: ProjectView }) {
   const [view, setView] = useState(initial);
-  const [scriptText, setScriptText] = useState(initial.version?.script ? JSON.stringify(initial.version.script, null, 2) : "");
-  const [shotText, setShotText] = useState(initial.version?.shotlist ? JSON.stringify(initial.version.shotlist, null, 2) : "");
+  const [script, setScript] = useState<Script | null>(initial.version?.script ?? null);
+  const [shot, setShot] = useState<ShotList | null>(initial.version?.shotlist ?? null);
   const [editedVersion, setEditedVersion] = useState(initial.version?.id ?? null);
+  const [dirty, setDirty] = useState<{ script: boolean; shot: boolean }>({ script: false, shot: false });
+  const [advanced, setAdvanced] = useState<{ script: boolean; shot: boolean }>({ script: false, shot: false });
+  const [jsonText, setJsonText] = useState<{ script: string; shot: string }>({ script: "", shot: "" });
   const [voice, setVoice] = useState<Voice>("auto");
   const [msg, setMsg] = useState<{ kind: "ok" | "error" | "warn"; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   const activeJob = view.jobs.find((j) => j.status === "running" || j.status === "queued");
 
-  /** Apply a fresh view; when the current version changed, reload both editors from it.
-   * Render URLs are signed per request, so keep the first URL seen per render id;
-   * otherwise every poll would swap the <video> src and restart playback. */
+  /** Apply a fresh view; when the current version changed and nothing is being edited, reload the editors. */
   const applyView = (data: ProjectView) => {
-    setView((prev) => ({
-      ...data,
-      renders: data.renders.map((r) => {
-        const old = prev.renders.find((p) => p.id === r.id);
-        return old?.url ? { ...r, url: old.url } : r;
-      }),
-    }));
+    setView(data);
     if (data.version && data.version.id !== editedVersion) {
-      setScriptText(data.version.script ? JSON.stringify(data.version.script, null, 2) : "");
-      setShotText(data.version.shotlist ? JSON.stringify(data.version.shotlist, null, 2) : "");
+      setScript(data.version.script ?? null);
+      setShot(data.version.shotlist ?? null);
+      setDirty({ script: false, shot: false });
       setEditedVersion(data.version.id);
     }
   };
 
-  // Poll while something is running; refresh editors when a new version lands.
   useEffect(() => {
     const t = setInterval(async () => {
       const r = await getProjectView(view.project.id);
@@ -53,8 +52,25 @@ export function Workspace({ initial }: { initial: ProjectView }) {
       if (v.ok) applyView(v.data);
     });
 
+  const openAdvanced = (which: "script" | "shot") => {
+    setJsonText((j) => ({ ...j, [which]: JSON.stringify(which === "script" ? script : shot, null, 2) }));
+    setAdvanced((a) => ({ ...a, [which]: true }));
+  };
+  const applyAdvanced = (which: "script" | "shot") => {
+    try {
+      const parsed = JSON.parse(jsonText[which]);
+      if (which === "script") setScript(parsed);
+      else setShot(parsed);
+      setDirty((d) => ({ ...d, [which]: true }));
+      setAdvanced((a) => ({ ...a, [which]: false }));
+      setMsg(null);
+    } catch (e) {
+      setMsg({ kind: "error", text: `That JSON doesn't parse: ${(e as Error).message}` });
+    }
+  };
+
   const caps = view.capabilities;
-  const lastRender = view.renders.find((r) => r.status === "done" && r.url);
+  const lastRender = view.renders.find((r) => r.status === "done");
   const failedRender = view.renders.find((r) => r.status === "failed");
 
   return (
@@ -96,46 +112,96 @@ export function Workspace({ initial }: { initial: ProjectView }) {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Script">
-          {!scriptText && !activeJob && <p className="mb-2 text-sm text-foreground/60">No script yet.</p>}
-          <textarea className={`${mono} min-h-[420px]`} value={scriptText} onChange={(e) => setScriptText(e.target.value)} spellCheck={false} />
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button className={btnGhost} disabled={pending || !scriptText} onClick={() => act(() => saveScript(view.project.id, scriptText), "Script saved as a new version.")}>
-              Save script edits
-            </button>
-            <button className={btn} disabled={pending || !scriptText || Boolean(activeJob) || !caps.llm.enabled} onClick={() => act(() => requestShotlist(view.project.id), "Shot list queued.")}>
-              Generate shot list
-            </button>
+      <Card title="Script">
+        {!script && !activeJob && <p className="mb-2 text-sm text-foreground/60">No script yet.</p>}
+        {script && !advanced.script && (
+          <ScriptEditor
+            script={script}
+            onChange={(s) => {
+              setScript(s);
+              setDirty((d) => ({ ...d, script: true }));
+            }}
+          />
+        )}
+        {script && advanced.script && (
+          <div className="flex flex-col gap-2">
+            <textarea className={`${mono} min-h-[360px]`} value={jsonText.script} onChange={(e) => setJsonText((j) => ({ ...j, script: e.target.value }))} spellCheck={false} />
+            <div className="flex gap-2">
+              <button className={btnGhost} onClick={() => applyAdvanced("script")}>
+                Apply JSON
+              </button>
+              <button className={btnGhost} onClick={() => setAdvanced((a) => ({ ...a, script: false }))}>
+                Cancel
+              </button>
+            </div>
           </div>
-          {!caps.llm.enabled && <p className="mt-2 text-xs text-amber-600">{caps.llm.reason}</p>}
-        </Card>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button className={btnGhost} disabled={pending || !script || !dirty.script} onClick={() => script && act(() => saveScript(view.project.id, JSON.stringify(script)), "Script saved as a new version.")}>
+            {dirty.script ? "Save script changes" : "Script saved"}
+          </button>
+          <button className={btn} disabled={pending || !script || dirty.script || Boolean(activeJob) || !caps.llm.enabled} title={dirty.script ? "Save your script changes first" : ""} onClick={() => act(() => requestShotlist(view.project.id), "Shot list queued.")}>
+            Generate shot list
+          </button>
+          {script && !advanced.script && (
+            <button className="text-xs text-foreground/50 underline" onClick={() => openAdvanced("script")}>
+              Advanced (JSON)
+            </button>
+          )}
+        </div>
+        {!caps.llm.enabled && <p className="mt-2 text-xs text-amber-600">{caps.llm.reason}</p>}
+      </Card>
 
-        <Card title="Shot list">
-          {!shotText && !activeJob && <p className="mb-2 text-sm text-foreground/60">No shot list yet. Generate one from the script, or paste one.</p>}
-          <textarea className={`${mono} min-h-[420px]`} value={shotText} onChange={(e) => setShotText(e.target.value)} spellCheck={false} />
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button className={btnGhost} disabled={pending || !shotText} onClick={() => act(() => saveShotlist(view.project.id, shotText), "Shot list saved as a new version.")}>
-              Save shot list edits
-            </button>
-            <select className={`${input} w-auto`} value={voice} onChange={(e) => setVoice(e.target.value as Voice)}>
-              <option value="auto">Voice: auto</option>
-              <option value="elevenlabs" disabled={!caps.voiceElevenLabs.enabled}>
-                Voice: ElevenLabs{caps.voiceElevenLabs.enabled ? "" : " (not configured)"}
-              </option>
-              <option value="kokoro">Voice: Kokoro (free)</option>
-            </select>
-            <button className={btn} disabled={pending || !shotText || Boolean(activeJob) || view.queue.paused} onClick={() => act(() => requestRender(view.project.id, voice), "Render queued.")}>
-              Render
-            </button>
+      <Card title="Shot list">
+        {!shot && !activeJob && <p className="mb-2 text-sm text-foreground/60">No shot list yet. Generate one from the script above.</p>}
+        {shot && !advanced.shot && (
+          <ShotlistEditor
+            shotList={shot}
+            onChange={(s) => {
+              setShot(s);
+              setDirty((d) => ({ ...d, shot: true }));
+            }}
+          />
+        )}
+        {shot && advanced.shot && (
+          <div className="flex flex-col gap-2">
+            <textarea className={`${mono} min-h-[360px]`} value={jsonText.shot} onChange={(e) => setJsonText((j) => ({ ...j, shot: e.target.value }))} spellCheck={false} />
+            <div className="flex gap-2">
+              <button className={btnGhost} onClick={() => applyAdvanced("shot")}>
+                Apply JSON
+              </button>
+              <button className={btnGhost} onClick={() => setAdvanced((a) => ({ ...a, shot: false }))}>
+                Cancel
+              </button>
+            </div>
           </div>
-          <p className="mt-2 text-xs text-foreground/60">
-            Renderer: {view.profile.renderer === "lowpoly3d" ? "low-poly 3D (local)" : "generative"}
-            {view.profile.renderer === "generative" && !caps.rendererGenerative.enabled ? ` — unavailable: ${caps.rendererGenerative.reason}` : ""}
-            {voice === "auto" && !caps.voiceElevenLabs.enabled ? ` · voice will be Kokoro (${caps.voiceElevenLabs.reason})` : ""}
-          </p>
-        </Card>
-      </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button className={btnGhost} disabled={pending || !shot || !dirty.shot} onClick={() => shot && act(() => saveShotlist(view.project.id, JSON.stringify(shot)), "Shot list saved as a new version.")}>
+            {dirty.shot ? "Save shot list changes" : "Shot list saved"}
+          </button>
+          <select className={`${input} w-auto`} value={voice} onChange={(e) => setVoice(e.target.value as Voice)}>
+            <option value="auto">Voice: auto</option>
+            <option value="elevenlabs" disabled={!caps.voiceElevenLabs.enabled}>
+              Voice: ElevenLabs{caps.voiceElevenLabs.enabled ? "" : " (not configured)"}
+            </option>
+            <option value="kokoro">Voice: Kokoro (free)</option>
+          </select>
+          <button className={btn} disabled={pending || !shot || dirty.shot || Boolean(activeJob) || view.queue.paused} title={dirty.shot ? "Save your shot list changes first" : ""} onClick={() => act(() => requestRender(view.project.id, voice), "Render queued.")}>
+            Render
+          </button>
+          {shot && !advanced.shot && (
+            <button className="text-xs text-foreground/50 underline" onClick={() => openAdvanced("shot")}>
+              Advanced (JSON)
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-foreground/60">
+          Renderer: {view.profile.renderer === "lowpoly3d" ? "low-poly 3D (local)" : "generative"}
+          {view.profile.renderer === "generative" && !caps.rendererGenerative.enabled ? ` — unavailable: ${caps.rendererGenerative.reason}` : ""}
+          {voice === "auto" && !caps.voiceElevenLabs.enabled ? ` · voice will be Kokoro (${caps.voiceElevenLabs.reason})` : ""}
+        </p>
+      </Card>
 
       <Card title="Preview">
         {failedRender && !lastRender && <Note kind="error">Render failed: {failedRender.error}</Note>}
@@ -147,7 +213,7 @@ export function Workspace({ initial }: { initial: ProjectView }) {
                 Your render · {lastRender.durationS?.toFixed(1)} s · voice {lastRender.voiceProvider} · ${Number(lastRender.costUsd).toFixed(3)}
                 {(lastRender.report as { voiceNote?: string } | null)?.voiceNote ? ` · ${(lastRender.report as { voiceNote?: string }).voiceNote}` : ""}
               </div>
-              <video controls preload="metadata" className="mx-auto max-h-[640px] rounded-xl border border-foreground/10" src={`/api/renders/${lastRender.id}`} />
+              <video key={lastRender.id} controls preload="metadata" className="mx-auto max-h-[640px] rounded-xl border border-foreground/10" src={`/api/renders/${lastRender.id}`} />
               <a href={`/api/renders/${lastRender.id}?download=1`} className={`${btn} mt-3 inline-block`}>
                 Download MP4
               </a>
