@@ -1,3 +1,5 @@
+import { logout } from "./login/actions";
+
 const steps = [
   {
     n: "01",
@@ -19,7 +21,17 @@ const steps = [
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center px-6">
-      <section className="flex w-full max-w-4xl flex-col items-center pt-28 pb-20 text-center">
+      <nav className="flex w-full max-w-4xl justify-end pt-6">
+        <form action={logout}>
+          <button
+            type="submit"
+            className="rounded-full border border-foreground/15 px-4 py-1.5 text-sm text-foreground/70 transition-colors hover:bg-foreground/5"
+          >
+            Log out
+          </button>
+        </form>
+      </nav>
+      <section className="flex w-full max-w-4xl flex-col items-center pt-20 pb-20 text-center">
         <span className="mb-6 rounded-full border border-foreground/15 px-4 py-1 font-mono text-xs uppercase tracking-widest text-foreground/60">
           Fully autonomous · Coming soon
         </span>
