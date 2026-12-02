@@ -286,63 +286,115 @@ function buildCharacter(c) {
   mouth.add(lips, inner);
   head.add(mouth);
 
-  // hair
+  // hair: every style starts from a skull cap so the scalp never shows through.
   const hc = look.hair.color;
   const hair = new THREE.Group();
+  // Hairline sits above the brows: caps are centred high on the crown and flattened.
+  const capOf = (r, sy, y, z = -headR * 0.1) => {
+    const c = sphere(headR * r, hc, 9);
+    c.position.set(0, headR * (y + 0.3), z);
+    c.scale.set(1, sy * 0.8, 1);
+    return c;
+  };
+  // Cap sits on the crown; its front edge is the hairline just above the brows.
+  const ring = (n, fn) => { for (let i = 0; i < n; i++) fn((i / n) * Math.PI * 2, i); };
   switch (look.hair.style) {
+    case "short":
+      hair.add(capOf(1.04, 0.72, 0.22));
+      break;
+    case "fade": // tight low cut, slightly flatter top
+      hair.add(capOf(1.03, 0.62, 0.3));
+      break;
     case "spiky":
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const sp = cone(headR * 0.16, headR * 0.5, hc, 5);
-        sp.position.set(Math.cos(a) * headR * 0.45, headR * 0.85, Math.sin(a) * headR * 0.45 - headR * 0.1);
-        sp.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+      hair.add(capOf(1.04, 0.72, 0.22));
+      ring(8, (a) => {
+        const sp = cone(headR * 0.15, headR * 0.45, hc, 5);
+        sp.position.set(Math.cos(a) * headR * 0.52, headR * 1.08, Math.sin(a) * headR * 0.52 - headR * 0.14);
+        sp.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
         hair.add(sp);
-      }
-      hair.add((() => { const m = cone(headR * 0.2, headR * 0.6, hc, 5); m.position.set(0, headR * 1.05, -headR * 0.1); return m; })());
+      });
+      hair.add((() => { const m = cone(headR * 0.2, headR * 0.55, hc, 5); m.position.set(0, headR * 1.36, -headR * 0.1); return m; })());
       break;
     case "afro": {
-      const m = sphere(headR * 1.1, hc, 8);
-      m.position.set(0, headR * 0.25, -headR * 0.15);
+      const m = sphere(headR * 1.18, hc, 9);
+      m.position.set(0, headR * 0.62, -headR * 0.12);
       hair.add(m);
       break;
     }
-    case "bun": {
-      const cap = sphere(headR * 1.02, hc, 8);
-      cap.position.y = headR * 0.15;
-      cap.scale.set(1, 0.75, 1);
-      const bun = sphere(headR * 0.42, hc, 6);
-      bun.position.set(0, headR * 1.05, -headR * 0.35);
-      hair.add(cap, bun);
-      break;
-    }
-    case "braids": {
-      const cap = sphere(headR * 1.02, hc, 8);
-      cap.position.y = headR * 0.15;
-      cap.scale.set(1, 0.7, 1);
-      hair.add(cap);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const br = cyl(headR * 0.08, headR * 0.08, headR * 1.1, hc, 5);
-        br.position.set(Math.cos(a) * headR * 0.8, -headR * 0.1, Math.sin(a) * headR * 0.8 - headR * 0.3);
-        hair.add(br);
-      }
-      break;
-    }
     case "curly":
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
+      hair.add(capOf(1.04, 0.72, 0.22));
+      ring(10, (a, i) => {
         const m = sphere(headR * 0.3, hc, 5);
-        m.position.set(Math.cos(a) * headR * 0.7, headR * 0.55 + (i % 2) * headR * 0.2, Math.sin(a) * headR * 0.7 - headR * 0.15);
+        m.position.set(Math.cos(a) * headR * 0.74, headR * 0.82 + (i % 2) * headR * 0.22, Math.sin(a) * headR * 0.74 - headR * 0.12);
         hair.add(m);
+      });
+      hair.add((() => { const m = sphere(headR * 0.34, hc, 5); m.position.set(0, headR * 1.22, -headR * 0.1); return m; })());
+      break;
+    case "twists": // short two-strand twists: cap plus stubby knobs
+      hair.add(capOf(1.04, 0.72, 0.22));
+      ring(12, (a, i) => {
+        const m = cyl(headR * 0.09, headR * 0.11, headR * 0.3, hc, 5);
+        m.position.set(Math.cos(a) * headR * 0.7, headR * 0.98 + (i % 3) * headR * 0.1, Math.sin(a) * headR * 0.7 - headR * 0.12);
+        m.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+        hair.add(m);
+      });
+      break;
+    case "cornrows": {
+      hair.add(capOf(1.03, 0.68, 0.24));
+      // Beaded ridges running front to back over the crown.
+      for (let row = -2; row <= 2; row++) {
+        const x = row * headR * 0.3;
+        const rad = headR * 1.08 * Math.sqrt(Math.max(0.2, 1 - (x / (headR * 1.08)) ** 2));
+        for (let k = 0; k <= 9; k++) {
+          const phi = -1.15 + (k / 9) * 2.5; // front (-) to back (+)
+          const bead = sphere(headR * 0.075, hc, 5);
+          bead.position.set(x, headR * 0.54 + rad * 0.8 * Math.cos(phi) * 0.75, -headR * 0.1 + rad * Math.sin(-phi) * 0.95);
+          hair.add(bead);
+        }
       }
       break;
-    case "short": {
-      const cap = sphere(headR * 1.02, hc, 8);
-      cap.position.y = headR * 0.2;
-      cap.scale.set(1, 0.6, 1);
-      hair.add(cap);
+    }
+    case "bun": {
+      hair.add(capOf(1.03, 0.76, 0.18));
+      const bun = sphere(headR * 0.42, hc, 6);
+      bun.position.set(0, headR * 1.08, -headR * 0.35);
+      hair.add(bun);
       break;
     }
+    case "ponytail": {
+      hair.add(capOf(1.03, 0.76, 0.18));
+      const tail = cyl(headR * 0.16, headR * 0.1, headR * 1.0, hc, 6);
+      tail.position.set(0, headR * 0.1, -headR * 0.95);
+      tail.rotation.x = 0.35;
+      hair.add(tail);
+      break;
+    }
+    case "braids":
+      hair.add(capOf(1.03, 0.74, 0.2));
+      ring(8, (a) => {
+        const br = cyl(headR * 0.08, headR * 0.08, headR * 1.1, hc, 5);
+        br.position.set(Math.cos(a) * headR * 0.82, -headR * 0.05, Math.sin(a) * headR * 0.82 - headR * 0.25);
+        hair.add(br);
+      });
+      break;
+    case "locs": // shoulder-length locs all around
+      hair.add(capOf(1.04, 0.74, 0.2));
+      ring(14, (a, i) => {
+        const l = cyl(headR * 0.07, headR * 0.06, headR * (1.2 + (i % 3) * 0.15), hc, 5);
+        l.position.set(Math.cos(a) * headR * 0.86, -headR * 0.1, Math.sin(a) * headR * 0.86 - headR * 0.3);
+        l.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12);
+        hair.add(l);
+      });
+      break;
+    case "mohawk":
+      hair.add(capOf(1.02, 0.6, 0.3));
+      for (let i = 0; i < 6; i++) {
+        const sp = cone(headR * 0.16, headR * 0.6, hc, 5);
+        sp.position.set(0, headR * 1.0, headR * (0.55 - i * 0.25));
+        sp.rotation.x = (i - 2.5) * 0.18;
+        hair.add(sp);
+      }
+      break;
     case "bald":
     default:
       break;

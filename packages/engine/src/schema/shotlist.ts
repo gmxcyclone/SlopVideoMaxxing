@@ -12,7 +12,7 @@ export const Vec3 = z.tuple([z.number(), z.number(), z.number()]);
 export type Vec3 = z.infer<typeof Vec3>;
 
 export const AgeGroup = z.enum(["baby", "child", "adult", "elder"]);
-export const HairStyle = z.enum(["bald", "short", "spiky", "afro", "braids", "bun", "curly"]);
+export const HairStyle = z.enum(["bald", "short", "fade", "spiky", "afro", "curly", "twists", "cornrows", "bun", "ponytail", "braids", "locs", "mohawk"]);
 export const TopStyle = z.enum(["onesie", "vest", "tshirt", "shirt", "dress", "hoodie"]);
 export const HatStyle = z.enum(["none", "beanie", "cap", "headwrap", "bonnet"]);
 
