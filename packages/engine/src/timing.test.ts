@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildSceneTiming, buildTimedShotList, sceneOffsetS } from "./timing.js";
-import { parseShotList } from "./schema/shotlist.js";
-import { demoShotList } from "./fixtures/demo-shotlist.js";
+import { buildSceneTiming, buildTimedShotList, sceneOffsetS } from "./timing";
+import { parseShotList } from "./schema/shotlist";
+import { demoShotList } from "./fixtures/demo-shotlist";
 
 const sl = parseShotList(demoShotList);
 const fake = (durationS: number) => ({

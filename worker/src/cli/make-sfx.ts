@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ASSETS_DIR } from "../env.js";
-import { ffmpeg } from "../ffmpeg.js";
+import { ASSETS_DIR } from "../env";
+import { ffmpeg } from "../ffmpeg";
 
 /**
  * Generates the placeholder sound library with ffmpeg's synthesizers.

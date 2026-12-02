@@ -1,5 +1,5 @@
 import { execa, type ResultPromise } from "execa";
-import { ffmpegPath, ffprobePath } from "./env.js";
+import { ffmpegPath, ffprobePath } from "./env";
 
 export async function ffmpeg(args: string[], opts: { cwd?: string } = {}): Promise<void> {
   const r = await execa(ffmpegPath(), ["-hide_banner", "-loglevel", "error", "-y", ...args], { cwd: opts.cwd, reject: false });

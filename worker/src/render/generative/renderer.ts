@@ -1,6 +1,6 @@
 import type { CostTracker, ProviderStatus, Renderer, RenderSceneInput, SceneClip, StyleProfile, TimedShotList } from "@svm/engine";
 import { PRICES } from "@svm/engine";
-import { capabilities } from "../../env.js";
+import { capabilities } from "../../env";
 
 /**
  * Renderer B: generative video through a VideoModelProvider (Higgsfield).

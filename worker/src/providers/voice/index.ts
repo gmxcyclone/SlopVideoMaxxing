@@ -1,7 +1,7 @@
 import type { VoiceProvider } from "@svm/engine";
-import { capabilities } from "../../env.js";
-import { ElevenLabsVoiceProvider } from "./elevenlabs.js";
-import { KokoroVoiceProvider } from "./kokoro.js";
+import { capabilities } from "../../env";
+import { ElevenLabsVoiceProvider } from "./elevenlabs";
+import { KokoroVoiceProvider } from "./kokoro";
 
 const kokoro = new KokoroVoiceProvider();
 const elevenlabs = new ElevenLabsVoiceProvider();

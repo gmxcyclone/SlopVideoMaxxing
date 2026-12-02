@@ -1,5 +1,5 @@
-import type { SceneTiming, ShotList, TimedLine, TimedShotList } from "./schema/shotlist.js";
-import type { SynthesizeResult } from "./interfaces.js";
+import type { SceneTiming, ShotList, TimedLine, TimedShotList } from "./schema/shotlist";
+import type { SynthesizeResult } from "./interfaces";
 
 /**
  * Build scene timings from synthesized lines. Lines play back to back with

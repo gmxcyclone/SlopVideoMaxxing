@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeCapabilities } from "./capabilities.js";
+import { computeCapabilities } from "./capabilities";
 
 describe("capabilities", () => {
   it("disables features with a reason when keys are missing", () => {

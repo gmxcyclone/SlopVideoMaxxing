@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseShotList, sceneFingerprint, ShotList } from "./shotlist.js";
-import { demoShotList } from "../fixtures/demo-shotlist.js";
+import { parseShotList, sceneFingerprint, ShotList } from "./shotlist";
+import { demoShotList } from "../fixtures/demo-shotlist";
 
 describe("ShotList schema", () => {
   it("accepts the demo fixture and applies defaults", () => {

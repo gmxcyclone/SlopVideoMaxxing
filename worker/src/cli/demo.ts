@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { demoShotList, demoStyleProfile } from "@svm/engine/fixtures";
-import { capabilities, OUT_DIR, spendCapsFromEnv } from "../env.js";
-import { renderVideo } from "../pipeline/render-video.js";
-import { shutdownRenderers } from "../render/index.js";
-import { kokoro } from "../providers/voice/index.js";
+import { capabilities, OUT_DIR, spendCapsFromEnv } from "../env";
+import { renderVideo } from "../pipeline/render-video";
+import { shutdownRenderers } from "../render/index";
+import { kokoro } from "../providers/voice/index";
 
 /**
  * Milestone 1 demo: render the hard-coded shot list.

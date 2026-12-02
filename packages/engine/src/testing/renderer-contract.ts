@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Renderer, RenderSceneInput } from "../interfaces.js";
-import { CostTracker } from "../cost.js";
-import { parseShotList } from "../schema/shotlist.js";
-import { parseStyleProfile } from "../schema/style-profile.js";
-import { demoShotList } from "../fixtures/demo-shotlist.js";
-import { demoStyleProfile } from "../fixtures/demo-style-profile.js";
-import { buildSceneTiming, buildTimedShotList } from "../timing.js";
+import type { Renderer, RenderSceneInput } from "../interfaces";
+import { CostTracker } from "../cost";
+import { parseShotList } from "../schema/shotlist";
+import { parseStyleProfile } from "../schema/style-profile";
+import { demoShotList } from "../fixtures/demo-shotlist";
+import { demoStyleProfile } from "../fixtures/demo-style-profile";
+import { buildSceneTiming, buildTimedShotList } from "../timing";
 
 /**
  * Contract every Renderer must satisfy. Real renderers call this from their

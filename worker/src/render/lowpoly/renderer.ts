@@ -5,7 +5,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser } from "playwright";
 import type { CostTracker, ProviderStatus, Renderer, RenderSceneInput, SceneClip, StyleProfile, TimedShotList } from "@svm/engine";
-import { ffmpegFramePipe } from "../../ffmpeg.js";
+import { ffmpegFramePipe } from "../../ffmpeg";
 
 /**
  * Renderer A: Three.js scene in headless Chromium, one JPEG per frame piped

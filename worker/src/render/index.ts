@@ -1,6 +1,6 @@
 import type { Renderer, RendererId } from "@svm/engine";
-import { LowPolyRenderer } from "./lowpoly/renderer.js";
-import { GenerativeRenderer } from "./generative/renderer.js";
+import { LowPolyRenderer } from "./lowpoly/renderer";
+import { GenerativeRenderer } from "./generative/renderer";
 
 const lowpoly = new LowPolyRenderer();
 const generative = new GenerativeRenderer();

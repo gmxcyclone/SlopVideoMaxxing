@@ -3,8 +3,8 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SceneClip, TimedShotList } from "@svm/engine";
 import { sceneOffsetS } from "@svm/engine";
-import { ASSETS_DIR } from "./env.js";
-import { ffmpeg, probeDurationS } from "./ffmpeg.js";
+import { ASSETS_DIR } from "./env";
+import { ffmpeg, probeDurationS } from "./ffmpeg";
 
 export interface AssembleResult {
   mp4Path: string;

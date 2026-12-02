@@ -6,8 +6,9 @@ AI trend video studio: mass-produce short vertical videos (Reels, TikTok, Shorts
 
 ```
 web/             Next.js 16 app (UI, server actions). Deploys to Vercel.
-worker/          Long-running render worker: voices, renderers, ffmpeg, queue consumer.
+worker/          Long-running worker: queue consumer, LLM story steps, voices, renderers, ffmpeg, uploads.
 packages/engine  Shared schemas (ShotList, StyleProfile), provider interfaces, timing, cost tracking.
+packages/db      Drizzle schema + SQL migrations, pg-boss queue wrapper, Supabase Storage, data access.
 docs/            Plan, research, status.
 ```
 
@@ -24,6 +25,16 @@ npm run sfx -w worker                 # generates the placeholder sound library 
 ```
 
 ffmpeg on Windows: `winget install Gyan.FFmpeg`. The worker finds it on PATH, via `FFMPEG_PATH`, or at the winget install location.
+
+## Run the app (database, worker, web)
+
+```bash
+npm run migrate -w @svm/db     # applies packages/db/migrations to DATABASE_URL (Supabase Postgres)
+npm run worker                 # long-running job consumer: voices, renders, uploads (keep it open)
+npm run dev                    # Next.js at http://localhost:3000, log in with SITE_ACCESS_KEY
+```
+
+Flow in the browser: Styles → "Create demo profile" → Create → topic → script → shot list (both editable) → Render → preview and download. Jobs run in the worker through pg-boss (Postgres); the web app only enqueues and polls. Finished MP4s live in the private Supabase Storage bucket `svm` and are served through one-hour signed URLs.
 
 ## Render the demo video (no keys needed)
 

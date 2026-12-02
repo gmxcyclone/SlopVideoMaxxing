@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaptionStyle, VoiceTraits } from "./shotlist.js";
+import { CaptionStyle, VoiceTraits } from "./shotlist";
 
 export const RendererId = z.enum(["lowpoly3d", "generative"]);
 export type RendererId = z.infer<typeof RendererId>;

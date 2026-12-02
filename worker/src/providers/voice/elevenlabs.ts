@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PRICES, type CostTracker, type ProviderStatus, type SynthesizeRequest, type SynthesizeResult, type VoiceInfo, type VoiceProvider, type VoiceTraits } from "@svm/engine";
-import { env } from "../../env.js";
-import { charsToWords, wordsToVisemes } from "./alignment.js";
-import { probeDurationS, toWav } from "../../ffmpeg.js";
+import { env } from "../../env";
+import { charsToWords, wordsToVisemes } from "./alignment";
+import { probeDurationS, toWav } from "../../ffmpeg";
 
 /**
  * ElevenLabs text-to-speech with character-level timestamps. Uses the REST

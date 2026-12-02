@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { charsToWords, headttsToTimings, shiftTimings, wordsToVisemes } from "./alignment.js";
+import { charsToWords, headttsToTimings, shiftTimings, wordsToVisemes } from "./alignment";
 
 describe("alignment", () => {
   it("groups characters into words keeping punctuation", () => {

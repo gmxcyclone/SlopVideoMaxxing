@@ -1,6 +1,6 @@
-import type { Scene, SceneTiming, ShotList, TimedShotList, VisemeTiming, VoiceTraits, WordTiming } from "./schema/shotlist.js";
-import type { StyleProfile } from "./schema/style-profile.js";
-import type { CostTracker } from "./cost.js";
+import type { Scene, SceneTiming, ShotList, TimedShotList, VisemeTiming, VoiceTraits, WordTiming } from "./schema/shotlist";
+import type { StyleProfile } from "./schema/style-profile";
+import type { CostTracker } from "./cost";
 
 /* ---------- Shared ---------- */
 

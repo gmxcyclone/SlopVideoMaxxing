@@ -1,4 +1,4 @@
-import type { StyleProfileInput } from "../schema/style-profile.js";
+import type { StyleProfileInput } from "../schema/style-profile";
 
 /** Hand-written profile matching the observed "AI baby patois story" format. */
 export const demoStyleProfile: StyleProfileInput = {

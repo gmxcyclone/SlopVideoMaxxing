@@ -1,4 +1,4 @@
-import type { ShotListInput } from "../schema/shotlist.js";
+import type { ShotListInput } from "../schema/shotlist";
 
 /**
  * Milestone 1 fixture: an original ~35 s first-person baby story skit in

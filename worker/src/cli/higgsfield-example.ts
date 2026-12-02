@@ -1,6 +1,6 @@
 import { config, higgsfield } from "@higgsfield/client/v2";
 import { higgsfieldCredentials } from "@svm/engine";
-import { env } from "../env.js";
+import { env } from "../env";
 
 /**
  * Minimal Higgsfield SDK check: one Seedance 2.5 text-to-video generation.

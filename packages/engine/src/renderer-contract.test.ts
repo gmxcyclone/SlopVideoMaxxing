@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Renderer, RenderSceneInput, SceneClip } from "./interfaces.js";
-import { CostTracker, SpendCapError } from "./cost.js";
-import { parseShotList } from "./schema/shotlist.js";
-import { parseStyleProfile } from "./schema/style-profile.js";
-import { demoShotList } from "./fixtures/demo-shotlist.js";
-import { demoStyleProfile } from "./fixtures/demo-style-profile.js";
-import { buildSceneTiming } from "./timing.js";
-import { rendererContract } from "./testing/renderer-contract.js";
+import type { Renderer, RenderSceneInput, SceneClip } from "./interfaces";
+import { CostTracker, SpendCapError } from "./cost";
+import { parseShotList } from "./schema/shotlist";
+import { parseStyleProfile } from "./schema/style-profile";
+import { demoShotList } from "./fixtures/demo-shotlist";
+import { demoStyleProfile } from "./fixtures/demo-style-profile";
+import { buildSceneTiming } from "./timing";
+import { rendererContract } from "./testing/renderer-contract";
 
 /** A fake renderer used to validate the contract itself. */
 class FakeRenderer implements Renderer {

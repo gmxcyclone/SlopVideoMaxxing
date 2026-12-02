@@ -14,9 +14,9 @@ import {
   type StyleProfileInput,
   type TimedShotList,
 } from "@svm/engine";
-import { resolveVoiceProvider } from "../providers/voice/index.js";
-import { getRenderer } from "../render/index.js";
-import { assembleVideo } from "../assemble.js";
+import { resolveVoiceProvider } from "../providers/voice/index";
+import { getRenderer } from "../render/index";
+import { assembleVideo } from "../assemble";
 
 export interface RenderVideoOptions {
   shotList: ShotListInput;

@@ -4,9 +4,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import type { CostTracker, ProviderStatus, SynthesizeRequest, SynthesizeResult, VoiceInfo, VoiceProvider, VoiceTraits } from "@svm/engine";
-import { CACHE_DIR } from "../../env.js";
-import { headttsToTimings, shiftTimings } from "./alignment.js";
-import { probeDurationS, toWav } from "../../ffmpeg.js";
+import { CACHE_DIR } from "../../env";
+import { headttsToTimings, shiftTimings } from "./alignment";
+import { probeDurationS, toWav } from "../../ffmpeg";
 
 /**
  * Free, local voice: Kokoro-82M through the HeadTTS Node server
@@ -92,7 +92,7 @@ export class KokoroVoiceProvider implements VoiceProvider {
     } else {
       const list = req.outPath + ".txt";
       await writeFile(list, wavParts.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"));
-      const { ffmpeg } = await import("../../ffmpeg.js");
+      const { ffmpeg } = await import("../../ffmpeg");
       await ffmpeg(["-f", "concat", "-safe", "0", "-i", list, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", req.outPath]);
     }
     const durationS = await probeDurationS(req.outPath);
