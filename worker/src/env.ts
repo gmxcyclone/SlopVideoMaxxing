@@ -8,6 +8,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const WORKER_ROOT = resolve(here, "..");
 export const REPO_ROOT = resolve(WORKER_ROOT, "..");
 
+// .env.local wins over .env (dotenv never overrides a variable already set).
+config({ path: resolve(REPO_ROOT, ".env.local"), quiet: true });
 config({ path: resolve(REPO_ROOT, ".env"), quiet: true });
 
 export const env = process.env;
