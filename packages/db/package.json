@@ -1,0 +1,35 @@
+{
+  "name": "@svm/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./queue": "./src/queue.ts",
+    "./storage": "./src/storage.ts",
+    "./env": "./src/env.ts"
+  },
+  "scripts": {
+    "migrate": "tsx src/migrate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@svm/engine": "*",
+    "dotenv": "^17.2.0",
+    "drizzle-orm": "^0.45.4",
+    "pg-boss": "^12.40.1",
+    "postgres": "^4.2.0",
+    "tsx": "^4.23.15",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5",
+    "vitest": "^3.2.4"
+  }
+}

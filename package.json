@@ -1,0 +1,20 @@
+{
+  "name": "slopvideomaxxing",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "web",
+    "worker",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "worker": "npm run start -w worker",
+    "demo": "npm run demo -w worker",
+    "test": "npm run test -w @svm/engine -w worker --if-present",
+    "typecheck": "npm run typecheck -w @svm/engine -w worker --if-present"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}
