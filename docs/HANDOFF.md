@@ -76,7 +76,7 @@ Measured problems with that render (render id `c1417bc6…`):
 **Setup steps already done:**
 1. `npm install --ignore-scripts`. Scripts must be skipped because `@met4citizen/headtts`'s postinstall is Unix-unfriendly.
 2. `mkdir -p node_modules/@huggingface/transformers/.cache`
-3. `npm run sfx -w worker`. This generates the placeholder SFX and music in `worker/assets`. It rewrote three committed WAVs (`drumroll`, `gasp`, `whoosh`) because ffmpeg 9.1 produces slightly different files. They are uncommitted changes; revert with `git checkout -- worker/assets/sfx` if you like.
+3. `npm run sfx -w worker`. This generates the placeholder SFX and music in `worker/assets`. It rewrote three committed WAVs (`drumroll`, `gasp`, `whoosh`) because ffmpeg 9.1 produces slightly different files. The regenerated files are committed (`27ecc45`). If the Windows PC also changed them, take either version when merging.
 
 **`.env` at the repo root:**
 - Git ignores it, and only the user's account can read it (mode 600).
@@ -181,7 +181,7 @@ Project page ─► requestRender ─► renders row + job render_video
 - `YOUTUBE_API_KEY` and `ENSEMBLEDATA_TOKEN` (not set; the trend explorer isn't built)
 - `ALLOW_URL_DOWNLOAD` (false)
 
-**Optional, and missing from `.env.example`:**
+**Optional, and commented out in `.env.example`** (an empty value breaks the default, because the code uses `??`):
 - `ANTHROPIC_MODEL` (default `claude-sonnet-5`)
 - `ELEVENLABS_MODEL_ID` (default `eleven_v3`)
 - `KOKORO_PORT` (default 8882; the local HeadTTS server)
@@ -239,10 +239,7 @@ Project page ─► requestRender ─► renders row + job render_video
   - Work on branch `v0`. Commit or push only when the user asks.
   - End commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
   - Never commit `.env` or `.env.local`.
-- **Uncommitted changes on this Mac:**
-  - `package-lock.json` (from the install).
-  - 3 SFX WAVs (regenerated).
-  - New `docs/research-virality.md` and this file.
+- **Everything from the Mac session is pushed to `origin/v0`.** The only things not in git are the git-ignored `.env` (secrets) and build output (`node_modules`, `web/.next`, `worker/out`). The Windows PC's unpushed work (see §2) is still outstanding.
 - **Run only one worker per database** (see §2).
 - **Playwright MCP writes to `.playwright-mcp/`** in the repo root. That folder isn't gitignored, so delete it after use.
 - **Next 16 regenerates the agent-rules block in `web/AGENTS.md`** on `next dev`. That's expected.
