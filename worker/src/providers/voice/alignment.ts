@@ -1,16 +1,29 @@
 import type { VisemeId, VisemeTiming, WordTiming } from "@svm/engine";
 
+/** Remove ElevenLabs v3 audio tags ("[shouts]", "[softly laughs]") for voices that would read them aloud. */
+export function stripAudioTags(text: string): string {
+  return text.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 /**
  * ElevenLabs returns per-character timings. Group them into words by
- * whitespace, keeping punctuation attached to the preceding word.
+ * whitespace, keeping punctuation attached to the preceding word. Audio tags
+ * ("[shouts]") are performance directions, not words: they are treated as
+ * spaces so they never reach the captions.
  */
 export function charsToWords(chars: string[], starts: number[], ends: number[]): WordTiming[] {
   const words: WordTiming[] = [];
   let cur = "";
   let start = 0;
   let end = 0;
+  let inTag = false;
   for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
+    let ch = chars[i];
+    if (ch === "[") inTag = true;
+    if (inTag) {
+      if (ch === "]") inTag = false;
+      ch = " ";
+    }
     if (/\s/.test(ch)) {
       if (cur) words.push({ text: cur, startS: start, endS: end });
       cur = "";

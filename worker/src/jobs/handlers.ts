@@ -3,6 +3,7 @@ import { CostTracker, SpendCapError, parseShotList, type CostEvent, type LLMProv
 import type { JobEnvelope, JobQueue, JobType, Script } from "@svm/db";
 import { generateIdeas, generateScript, generateShotList, type Idea } from "../story/generate";
 import { designCharacter, editCharacter } from "../story/characters";
+import type { VideoFormat } from "../story/formats";
 import type { RenderReport } from "../pipeline/render-video";
 
 /**
@@ -30,6 +31,8 @@ export interface JobDeps {
   updateRender(id: string, patch: { status?: string; mp4Key?: string | null; durationS?: number | null; costUsd?: string; report?: Record<string, unknown> | null; error?: string | null; voiceProvider?: string | null; finishedAt?: Date }): Promise<void>;
   renderVideo(opts: { shotList: ShotList; profile: StyleProfile; voice?: "auto" | "elevenlabs" | "kokoro"; outDir: string; caps: { perVideoUsd: number; perDayUsd: number; spentTodayUsd: number }; onProgress: (f: number, m?: string) => void }): Promise<{ report: RenderReport }>;
   uploadRender(localPath: string, key: string): Promise<void>;
+  /** Optional: upload the quality-gate contact sheet PNG. */
+  uploadContactSheet?(localPath: string, key: string): Promise<void>;
   // characters
   getCharacter(id: string): Promise<{ id: string; name: string; character: CharacterT } | undefined>;
   getCharactersByIds(ids: string[]): Promise<Array<{ id: string; name: string; character: CharacterT }>>;
@@ -43,8 +46,8 @@ export interface JobDeps {
 
 type CharacterT = ShotList["characters"][number];
 
-export interface IdeasInput { profileId: string; topic: string; n?: number }
-export interface ScriptInput { projectId: string; idea?: Idea | null; castIds?: string[] }
+export interface IdeasInput { profileId: string; topic: string; n?: number; format?: VideoFormat | null }
+export interface ScriptInput { projectId: string; idea?: Idea | null; castIds?: string[]; format?: VideoFormat | null }
 export interface DesignCharacterInput { name: string; description: string; profileId?: string | null }
 export interface EditCharacterInput { characterId: string; instruction: string }
 export interface SnapshotInput { characterId: string }
@@ -62,7 +65,7 @@ Object.assign(handlers, {
     if (!profile) throw new Error(`profile ${input.profileId} not found`);
     const cost = await trackerFor(deps);
     await deps.updateJob(job.jobId, { progress: 0.2, message: "asking the writer for ideas" });
-    const ideas = await generateIdeas(deps.llm, profile.profile, input.topic, input.n ?? 5, cost);
+    const ideas = await generateIdeas(deps.llm, profile.profile, input.topic, input.n ?? 5, cost, input.format);
     await deps.recordCostEvents(cost.events, { jobId: job.jobId });
     return { ideas, costUsd: cost.totalUsd };
   },
@@ -79,7 +82,7 @@ Object.assign(handlers, {
     const cast = (input.castIds ?? []).map((id) => castRows.find((r) => r.id === id)?.character).filter((c): c is CharacterT => Boolean(c));
     await deps.updateJob(job.jobId, { progress: 0.2, message: cast.length ? `writing the script for ${cast.map((c) => c.name).join(", ")}` : "writing the script" });
     try {
-      const script = await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost, cast);
+      const script = await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost, cast, input.format);
       const version = await deps.createVersion(project.id, { script, shotlist: null, note: "script generated" });
       await deps.recordCostEvents(cost.events, { projectId: project.id, jobId: job.jobId });
       await deps.addProjectCost(project.id, cost.totalUsd);
@@ -150,6 +153,11 @@ Object.assign(handlers, {
       await deps.updateJob(job.jobId, { progress: 0.97, message: "uploading" });
       const key = `renders/${project.id}/${input.renderId}.mp4`;
       await deps.uploadRender(report.mp4Path, key);
+      if (report.qa && "contactSheet" in report.qa && deps.uploadContactSheet) {
+        const sheetKey = `renders/${project.id}/${input.renderId}-contact.png`;
+        await deps.uploadContactSheet(report.qa.contactSheet, sheetKey);
+        report.qa.contactSheetKey = sheetKey;
+      }
       await deps.recordCostEvents(report.costEvents, { projectId: project.id, jobId: job.jobId });
       await deps.addProjectCost(project.id, report.costUsd);
       await deps.updateRender(input.renderId, {

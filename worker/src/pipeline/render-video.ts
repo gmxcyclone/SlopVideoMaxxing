@@ -19,6 +19,9 @@ import {
 import { resolveVoiceProvider } from "../providers/voice/index";
 import { getRenderer } from "../render/index";
 import { assembleVideo } from "../assemble";
+import { runQa, type QaReport } from "../qa/index";
+import { asrStatus, checkLineAudio, type LineVerdict } from "../qa/transcript";
+import { trimLineSilence } from "./trim-silence";
 
 export interface RenderVideoOptions {
   shotList: ShotListInput;
@@ -30,6 +33,16 @@ export interface RenderVideoOptions {
   onProgress?: ProgressFn;
   /** Re-use clips from a previous run for unchanged scenes. */
   existingClips?: SceneClip[];
+  /**
+   * Check each voiced line by transcribing it; a line that sounds like a swear
+   * word it doesn't contain, or drops a character's name, is voiced again.
+   * Default: on when the local speech model is installed. Tests inject a fake.
+   */
+  verifyLine?: ((audioPath: string, text: string, names: string[]) => Promise<LineVerdict>) | false;
+  /** Cut leading/trailing silence off each voiced line so speech runs continuously. Default true. */
+  trimSilence?: boolean;
+  /** Extra attempts per line when verification fails (voices that vary between takes only). Default 2. */
+  maxVoiceRetries?: number;
 }
 
 export interface RenderReport {
@@ -43,6 +56,8 @@ export interface RenderReport {
   costEvents: CostTracker["events"];
   warnings: string[];
   scenes: Array<{ index: number; durationS: number; lines: number; clip: string; producedBy: SceneClip["producedBy"] }>;
+  /** Quality gate (worker/src/qa), run on the final MP4. `error` if the check itself crashed. */
+  qa?: QaReport | { error: string };
   elapsedS: number;
 }
 
@@ -73,6 +88,9 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
   await mkdir(opts.outDir, { recursive: true });
 
   // 1. Voices
+  const verify = opts.verifyLine === false ? null : (opts.verifyLine ?? (asrStatus().configured ? checkLineAudio : null));
+  if (!verify && opts.verifyLine !== false) warnings.push("voiced lines were not checked for mispronunciations: the speech model is not installed (npm run qa:setup -w worker)");
+  const names = shotList.characters.map((c) => c.name);
   const providersUsed = new Set<string>();
   let voiceNote: string | undefined;
   const sceneTimings: SceneTiming[] = [];
@@ -90,7 +108,20 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
       const storedId = character.voice.voiceId[provider.id] ?? castVoiceFor(profile, character, provider.id);
       const voiceId = storedId ?? (await provider.pickVoice(character.voice.traits));
       const outPath = join(opts.outDir, "voice", `s${scene.index}-l${li}-${provider.id}.wav`);
-      const r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);
+      let r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);
+      if (verify) {
+        // Kokoro gives the same take every time, so only voices that vary are retried.
+        const retries = provider.id === "kokoro" ? 0 : (opts.maxVoiceRetries ?? 2);
+        let verdict = await verify(r.audioPath, line.text, names);
+        for (let attempt = 1; !verdict.ok && attempt <= retries; attempt++) {
+          progress((doneLines / totalLines) * 0.25, `re-voicing line ${doneLines + 1} (${verdict.problems.join("; ")})`);
+          r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);
+          verdict = await verify(r.audioPath, line.text, names);
+          if (verdict.ok) warnings.push(`scene ${scene.index} line ${li}: re-voiced ${attempt}× (${line.text.slice(0, 50)})`);
+        }
+        if (!verdict.ok) warnings.push(`scene ${scene.index} line ${li} still ${verdict.problems.join("; ")} after ${retries} retries: heard "${verdict.heard}"`);
+      }
+      if (opts.trimSilence !== false) r = await trimLineSilence(r);
       synthesized.push({ ...r, voiceProvider: provider.id });
       doneLines++;
       progress((doneLines / totalLines) * 0.25, `voice ${doneLines}/${totalLines} (${provider.id})`);
@@ -124,6 +155,17 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
   const asm = await assembleVideo(timed, clips, opts.outDir, mp4Path);
   warnings.push(...asm.warnings);
 
+  // 4. Quality gate. A crash here doesn't lose the render, but it is recorded, never hidden.
+  progress(0.94, "quality check");
+  let qa: RenderReport["qa"];
+  try {
+    qa = await runQa({ mp4Path, outDir: opts.outDir, shotList, timed, onProgress: (f, m) => progress(0.94 + f * 0.05, m) });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    qa = { error: msg };
+    warnings.push(`quality check failed: ${msg}`);
+  }
+
   const report: RenderReport = {
     mp4Path,
     durationS: asm.durationS,
@@ -135,6 +177,7 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
     costEvents: cost.events,
     warnings,
     scenes: clips.map((c) => ({ index: c.sceneIndex, durationS: c.durationS, lines: timed.scenes[c.sceneIndex].lines.length, clip: c.path, producedBy: c.producedBy })),
+    qa,
     elapsedS: Math.round((Date.now() - started) / 1000),
   };
   await writeFile(join(opts.outDir, "report.json"), JSON.stringify(report, null, 2));

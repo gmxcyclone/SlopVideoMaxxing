@@ -68,9 +68,17 @@ export const PRICES = {
     perCharacter: 0.00022,
   },
   anthropic: {
-    /** Rough blended rate per 1k tokens for Sonnet-class models, input+output. */
+    /** Fallback rate per 1k tokens for a model not listed below. */
     perKTokenIn: 0.003,
     perKTokenOut: 0.015,
+    /** USD per 1k tokens by model (list prices, checked 2026-12-02). Thinking tokens bill as output. */
+    models: {
+      "claude-fable-5-2": { in: 0.008, out: 0.04 },
+      "claude-opus-5-5": { in: 0.004, out: 0.02 },
+      "claude-sonnet-5-5": { in: 0.002, out: 0.01 },
+      "claude-sonnet-5": { in: 0.002, out: 0.01 },
+      "claude-haiku-5-5": { in: 0.0001, out: 0.0005 },
+    } as Record<string, { in: number; out: number }>,
   },
   higgsfield: {
     perSecond: {

@@ -7,6 +7,7 @@ import { Card, Note, StatusPill, btn, btnGhost, input, mono } from "@/components
 import { getProjectView, requestRender, requestShotlist, restoreVersion, saveScript, saveShotlist, type ProjectView } from "@/lib/actions";
 import { ScriptEditor } from "./script-editor";
 import { ShotlistEditor } from "./shotlist-editor";
+import { QaPill, QualityPanel } from "./quality";
 
 type Voice = "auto" | "elevenlabs" | "kokoro";
 
@@ -228,6 +229,12 @@ export function Workspace({ initial }: { initial: ProjectView }) {
             </div>
           </div>
         )}
+        {lastRender && (
+          <div className="mt-6 border-t border-foreground/10 pt-4">
+            <div className="mb-3 text-sm font-semibold">Quality gate</div>
+            <QualityPanel renderId={lastRender.id} report={lastRender.report} />
+          </div>
+        )}
         {view.renders.length > 1 && (
           <ul className="mt-4 divide-y divide-foreground/10 text-xs">
             {view.renders.map((r) => (
@@ -241,6 +248,7 @@ export function Workspace({ initial }: { initial: ProjectView }) {
                       download
                     </a>
                   )}
+                  <QaPill report={r.report} />
                   <StatusPill status={r.status} />
                 </span>
               </li>

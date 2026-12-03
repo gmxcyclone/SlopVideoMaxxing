@@ -47,8 +47,8 @@ export const SHOTLIST_SCHEMA = `ShotList JSON:
     "camera": { "type": one of ${JSON.stringify(VOCAB.cameraTypes)}, "target": a placed characterId or "set", "distance": 1.5–4 (2–2.6 for close-ups), "height": 0.6–1.5, "angleDeg": -30–30, "distanceEnd"?: for push_in/pull_out },
     "placements": [ { "characterId": "...", "position": [x, 0, z] with x in -2..2 and z in -1.5..1, "facingDeg": -45..45 } ],
     "actions": [ { "characterId": "...", "anim": one of ${JSON.stringify(VOCAB.anims)}, "atS": seconds from scene start, "durationS"?: seconds } ],
-    "lines": [ { "characterId": "...", "text": "spoken line ≤ 140 chars", "emotion": one of ${JSON.stringify(VOCAB.emotions)}, "pauseAfterS": 0.2–0.8 } ],
+    "lines": [ { "characterId": "...", "text": "spoken line ≤ 140 chars, audio tags like [shouts] kept as written", "emotion": one of ${JSON.stringify(VOCAB.emotions)}, "pauseAfterS": 0–0.1 (speech is continuous; never leave silence between lines) } ],
     "sfx": [ { "id": one of ${JSON.stringify(VOCAB.sfx)}, "atS": seconds, "gainDb": -8..0 } ],
-    "padS": 0.3–0.8
+    "padS": 0–0.15 (silence after the scene's last line; keep it near 0 so speech is continuous)
   } ] }
-Rules: every line speaker, action character and camera target must be in that scene's placements. Scene durations come from the spoken lines (about 2.6 words per second), so size scenes by their lines. 4–8 scenes total. The speaking character should face the camera (facingDeg near 0). Non-speaking characters stand slightly behind and to the side.`;
+Rules: every line speaker, action character and camera target must be in that scene's placements. A scene lasts as long as its spoken lines, so keep scenes short: one or two lines per scene, and a new scene whenever the location, the speaker or the shown object changes. Use at least 3 different sets. The speaking character should face the camera (facingDeg near 0). Non-speaking characters stand slightly behind and to the side.`;

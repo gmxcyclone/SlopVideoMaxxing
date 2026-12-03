@@ -79,6 +79,9 @@ async function main() {
     uploadRender: async (localPath, key) => {
       await blob.put(key, localPath, "video/mp4");
     },
+    uploadContactSheet: async (localPath, key) => {
+      await blob.put(key, localPath, "image/png");
+    },
     getCharacter,
     getCharactersByIds,
     listCharacters,

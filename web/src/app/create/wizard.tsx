@@ -6,7 +6,8 @@ import type { Capability } from "@svm/engine";
 import { Card, Note, btn, btnGhost, input } from "@/components/ui";
 import { createProject, pollJob, requestIdeas } from "@/lib/actions";
 
-type Idea = { title: string; logline: string; hook: string; twist: string };
+type Idea = { title: string; logline: string; hook: string; twist: string; pitch?: string; flaw?: string; escalation?: string };
+type Format = "auto" | "skit" | "storytime";
 
 type CastOption = { id: string; name: string; snapshotUrl: string | null; age: string };
 
@@ -16,6 +17,7 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
   const [cast, setCast] = useState<string[]>(initialCast.filter((id) => characters.some((c) => c.id === id)));
   const toggleCast = (id: string) => setCast((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const [topic, setTopic] = useState("");
+  const [format, setFormat] = useState<Format>("auto");
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [ideaJobId, setIdeaJobId] = useState<string | null>(null);
   const [ideaMsg, setIdeaMsg] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
   const go = (idea: Idea | null) =>
     start(async () => {
       setError(null);
-      const r = await createProject(profileId, topic, idea, cast);
+      const r = await createProject(profileId, topic, idea, cast, format);
       if (!r.ok) return setError(r.error);
       router.push(`/projects/${r.data.projectId}`);
     });
@@ -61,6 +63,12 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
                 {p.name} ({p.renderer})
               </option>
             ))}
+          </select>
+          <label className="mt-3 block text-xs text-foreground/60">Format</label>
+          <select className={input} value={format} onChange={(e) => setFormat(e.target.value as Format)}>
+            <option value="auto">From the style (videos up to ~1 min → skit)</option>
+            <option value="skit">Skit: 40–60 s, a counter that doubles</option>
+            <option value="storytime">Storytime: 2–2.5 min, &quot;you&quot; story with a refrain</option>
           </select>
         </Card>
         <Card title="2. Cast (optional)">
@@ -104,7 +112,7 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
                 start(async () => {
                   setError(null);
                   setIdeas(null);
-                  const r = await requestIdeas(profileId, topic);
+                  const r = await requestIdeas(profileId, topic, format);
                   if (!r.ok) return setError(r.error);
                   setIdeaJobId(r.data.jobId);
                   setIdeaMsg("queued");
@@ -125,7 +133,15 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
             {ideas.map((i, k) => (
               <li key={k} className="rounded-xl border border-foreground/10 p-4">
                 <div className="font-medium">{i.title}</div>
+                {i.pitch && <p className="mt-1 text-sm font-medium text-fuchsia-500">“{i.pitch}”</p>}
                 <p className="mt-1 text-sm text-foreground/75">{i.logline}</p>
+                {(i.flaw || i.escalation) && (
+                  <p className="mt-1 text-xs text-foreground/60">
+                    {i.flaw ? `Flaw: ${i.flaw}` : ""}
+                    {i.flaw && i.escalation ? " · " : ""}
+                    {i.escalation ? `Escalation: ${i.escalation}` : ""}
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-foreground/60">
                   Hook: “{i.hook}” · Twist: {i.twist}
                 </p>

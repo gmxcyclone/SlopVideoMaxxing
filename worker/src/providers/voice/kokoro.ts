@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import type { CostTracker, ProviderStatus, SynthesizeRequest, SynthesizeResult, VoiceInfo, VoiceProvider, VoiceTraits } from "@svm/engine";
 import { CACHE_DIR } from "../../env";
-import { headttsToTimings, shiftTimings } from "./alignment";
+import { headttsToTimings, shiftTimings, stripAudioTags } from "./alignment";
 import { probeDurationS, toWav } from "../../ffmpeg";
 
 /**
@@ -61,7 +61,8 @@ export class KokoroVoiceProvider implements VoiceProvider {
     await this.ensureServer();
     const voiceId = req.voiceId ?? (await this.pickVoice(req.traits ?? ({} as VoiceTraits)));
     const speed = req.traits?.pace === "fast" ? 1.15 : req.traits?.pace === "slow" ? 0.9 : 1.0;
-    const chunks = splitText(req.text, MAX_CHARS);
+    // Kokoro can't perform ElevenLabs audio tags and would read them aloud.
+    const chunks = splitText(stripAudioTags(req.text), MAX_CHARS);
 
     const wavParts: string[] = [];
     let words: SynthesizeResult["words"] = [];

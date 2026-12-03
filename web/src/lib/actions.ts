@@ -94,19 +94,23 @@ export async function saveProfile(id: string, profileJson: string, referenceVide
 
 /* ---------- create flow ---------- */
 
-export async function requestIdeas(profileId: string, topic: string): Promise<ActionResult<{ jobId: string }>> {
+/** "auto" lets the worker pick from the style profile's length (worker/src/story/formats.ts). */
+type FormatChoice = "auto" | "skit" | "storytime";
+const formatOrNull = (f?: FormatChoice) => (f === "skit" || f === "storytime" ? f : null);
+
+export async function requestIdeas(profileId: string, topic: string, format?: FormatChoice): Promise<ActionResult<{ jobId: string }>> {
   try {
     await assertAuthed();
     if (!capabilities().llm.enabled) return { ok: false, error: capabilities().llm.reason! };
     if (!topic.trim()) return { ok: false, error: "Enter a topic first." };
-    const job = await enqueue("generate_ideas", { profileId, topic: topic.trim(), n: 5 });
+    const job = await enqueue("generate_ideas", { profileId, topic: topic.trim(), n: 5, format: formatOrNull(format) });
     return { ok: true, data: { jobId: job.id } };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function createProject(profileId: string, topic: string, idea: { title: string; logline: string; hook: string; twist: string } | null, castIds: string[] = []): Promise<ActionResult<{ projectId: string }>> {
+export async function createProject(profileId: string, topic: string, idea: { title: string; logline: string; hook: string; twist: string } | null, castIds: string[] = [], format?: FormatChoice): Promise<ActionResult<{ projectId: string }>> {
   try {
     await assertAuthed();
     if (!capabilities().llm.enabled) return { ok: false, error: capabilities().llm.reason! };
@@ -114,7 +118,7 @@ export async function createProject(profileId: string, topic: string, idea: { ti
     if (!profile) return { ok: false, error: "Profile not found." };
     const title = idea?.title?.trim() || topic.trim().slice(0, 60) || "Untitled";
     const [project] = await getDb().insert(projects).values({ profileId, title, topic: topic.trim(), status: "draft" }).returning();
-    await enqueue("generate_script", { projectId: project.id, idea, castIds }, { projectId: project.id });
+    await enqueue("generate_script", { projectId: project.id, idea, castIds, format: formatOrNull(format) }, { projectId: project.id });
     return { ok: true, data: { projectId: project.id } };
   } catch (e) {
     return fail(e);

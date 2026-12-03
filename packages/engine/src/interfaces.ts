@@ -128,12 +128,23 @@ export interface LLMMessage {
   content: string | Array<{ type: "text"; text: string } | { type: "image"; mediaType: string; dataBase64: string }>;
 }
 
+export interface LLMRequest {
+  system: string;
+  messages: LLMMessage[];
+  maxTokens?: number;
+  /**
+   * "writer" uses the strongest configured model for the steps that decide
+   * quality (ideas, scripts, the script self-check); "default" for the rest.
+   */
+  tier?: "default" | "writer";
+}
+
 export interface LLMProvider {
   readonly id: "anthropic" | (string & {});
   status(): Promise<ProviderStatus>;
   /** Returns parsed JSON matching the given description; throws on invalid JSON. */
-  completeJson<T>(opts: { system: string; messages: LLMMessage[]; maxTokens?: number }, cost: CostTracker): Promise<T>;
-  completeText(opts: { system: string; messages: LLMMessage[]; maxTokens?: number }, cost: CostTracker): Promise<string>;
+  completeJson<T>(opts: LLMRequest, cost: CostTracker): Promise<T>;
+  completeText(opts: LLMRequest, cost: CostTracker): Promise<string>;
 }
 
 /* ---------- Transcription ---------- */

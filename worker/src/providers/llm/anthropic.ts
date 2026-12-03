@@ -1,13 +1,25 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { PRICES, type CostTracker, type LLMMessage, type LLMProvider, type ProviderStatus } from "@svm/engine";
+import { PRICES, type CostTracker, type LLMMessage, type LLMProvider, type LLMRequest, type ProviderStatus } from "@svm/engine";
 import { env } from "../../env";
 
 /**
  * Anthropic Claude behind the LLMProvider interface. JSON responses are
  * parsed strictly; one repair round-trip is attempted on invalid JSON.
- * Token usage is recorded as cost with list-price estimates.
+ * Token usage is recorded as cost at list prices for the model that ran.
+ *
+ * Two tiers:
+ * - "default" (shot lists, character design, repairs): ANTHROPIC_MODEL, default claude-sonnet-5.
+ * - "writer" (ideas, scripts, the script self-check): ANTHROPIC_WRITER_MODEL, default
+ *   claude-opus-5-5 at high effort. Writing decides whether a video gets shared, and these
+ *   calls cost cents.
  */
-const MODEL = env.ANTHROPIC_MODEL ?? "claude-sonnet-5";
+const MODEL = env.ANTHROPIC_MODEL || "claude-sonnet-5";
+const WRITER_MODEL = env.ANTHROPIC_WRITER_MODEL || "claude-opus-5-5";
+const WRITER_EFFORT = (env.ANTHROPIC_WRITER_EFFORT || "high") as "low" | "medium" | "high" | "xhigh" | "max";
+
+function price(model: string): { in: number; out: number } {
+  return PRICES.anthropic.models[model] ?? { in: PRICES.anthropic.perKTokenIn, out: PRICES.anthropic.perKTokenOut };
+}
 
 export class AnthropicProvider implements LLMProvider {
   readonly id = "anthropic" as const;
@@ -22,7 +34,7 @@ export class AnthropicProvider implements LLMProvider {
 
   async status(): Promise<ProviderStatus> {
     const configured = Boolean(env.ANTHROPIC_API_KEY?.trim());
-    return { id: this.id, label: `Claude (${MODEL})`, configured, reason: configured ? undefined : "ANTHROPIC_API_KEY is not set." };
+    return { id: this.id, label: `Claude (${MODEL}; writing: ${WRITER_MODEL})`, configured, reason: configured ? undefined : "ANTHROPIC_API_KEY is not set." };
   }
 
   private toContent(m: LLMMessage): Anthropic.MessageParam["content"] {
@@ -34,24 +46,50 @@ export class AnthropicProvider implements LLMProvider {
     );
   }
 
-  async completeText(opts: { system: string; messages: LLMMessage[]; maxTokens?: number }, cost: CostTracker): Promise<string> {
+  async completeText(opts: LLMRequest, cost: CostTracker): Promise<string> {
+    const writer = opts.tier === "writer";
+    const model = writer ? WRITER_MODEL : MODEL;
+    const p = price(model);
+    // Writer calls think before answering, so they get room for thinking plus the answer.
+    const maxTokens = writer ? Math.max(opts.maxTokens ?? 4000, 32000) : (opts.maxTokens ?? 4000);
     const estIn = (opts.system.length + opts.messages.reduce((s, m) => s + (typeof m.content === "string" ? m.content.length : 2000), 0)) / 4;
-    cost.assertCanSpend((estIn / 1000) * PRICES.anthropic.perKTokenIn + ((opts.maxTokens ?? 4000) / 1000) * PRICES.anthropic.perKTokenOut);
-    const res = await this.sdk().messages.create({
-      model: MODEL,
-      max_tokens: opts.maxTokens ?? 4000,
-      system: opts.system,
-      messages: opts.messages.map((m) => ({ role: m.role, content: this.toContent(m) })),
-    });
-    const usd = (res.usage.input_tokens / 1000) * PRICES.anthropic.perKTokenIn + (res.usage.output_tokens / 1000) * PRICES.anthropic.perKTokenOut;
-    cost.record({ provider: "anthropic", kind: "completion", units: res.usage.input_tokens + res.usage.output_tokens, unitLabel: "tokens", usd, note: MODEL });
-    return res.content
-      .filter((c): c is Anthropic.TextBlock => c.type === "text")
-      .map((c) => c.text)
+    // Budget check on a realistic output size, not the full thinking allowance.
+    cost.assertCanSpend((estIn / 1000) * p.in + (((opts.maxTokens ?? 4000) * (writer ? 3 : 1)) / 1000) * p.out);
+    const messages = opts.messages.map((m) => ({ role: m.role, content: this.toContent(m) }));
+
+    // Streaming throughout: long thinking or a long shot list would otherwise risk an HTTP timeout.
+    let res: Anthropic.Message | Anthropic.Beta.BetaMessage;
+    if (writer) {
+      // Server-side fallbacks: if the writer model declines, the API retries on a fallback model in the same call.
+      res = await this.sdk()
+        .beta.messages.stream(
+          {
+            model,
+            max_tokens: maxTokens,
+            system: opts.system,
+            messages,
+            output_config: { effort: WRITER_EFFORT },
+            betas: ["server-side-fallback-2026-07-01"],
+            fallbacks: "default",
+          },
+          { timeout: 600_000 },
+        )
+        .finalMessage();
+    } else {
+      res = await this.sdk().messages.stream({ model, max_tokens: maxTokens, system: opts.system, messages }, { timeout: 600_000 }).finalMessage();
+    }
+
+    const usd = (res.usage.input_tokens / 1000) * p.in + (res.usage.output_tokens / 1000) * p.out;
+    cost.record({ provider: "anthropic", kind: "completion", units: res.usage.input_tokens + res.usage.output_tokens, unitLabel: "tokens", usd, note: res.model });
+    if (res.stop_reason === "refusal") throw new Error(`Claude (${res.model}) declined this request.`);
+    if (res.stop_reason === "max_tokens") throw new Error(`Claude (${res.model}) ran out of output tokens (${maxTokens}); the response was cut off.`);
+    return (res.content as Array<{ type: string; text?: string }>)
+      .filter((c) => c.type === "text")
+      .map((c) => c.text ?? "")
       .join("");
   }
 
-  async completeJson<T>(opts: { system: string; messages: LLMMessage[]; maxTokens?: number }, cost: CostTracker): Promise<T> {
+  async completeJson<T>(opts: LLMRequest, cost: CostTracker): Promise<T> {
     const system = `${opts.system}\n\nRespond with a single JSON value only. No markdown fences, no commentary.`;
     const text = await this.completeText({ ...opts, system }, cost);
     try {
@@ -61,7 +99,7 @@ export class AnthropicProvider implements LLMProvider {
         {
           system: "You fix malformed JSON. Return only the corrected JSON value, nothing else.",
           messages: [{ role: "user", content: `This was supposed to be valid JSON but failed to parse (${(e as Error).message}):\n\n${text}` }],
-          maxTokens: opts.maxTokens,
+          maxTokens: Math.max(opts.maxTokens ?? 4000, 8000),
         },
         cost,
       );

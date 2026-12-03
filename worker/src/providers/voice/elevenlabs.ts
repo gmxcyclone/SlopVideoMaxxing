@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { PRICES, type CostTracker, type ProviderStatus, type SynthesizeRequest, type SynthesizeResult, type VoiceInfo, type VoiceProvider, type VoiceTraits } from "@svm/engine";
 import { env } from "../../env";
-import { charsToWords, wordsToVisemes } from "./alignment";
+import { charsToWords, stripAudioTags, wordsToVisemes } from "./alignment";
 import { probeDurationS, toWav } from "../../ffmpeg";
 
 /**
@@ -93,7 +93,8 @@ export class ElevenLabsVoiceProvider implements VoiceProvider {
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_128`, {
       method: "POST",
       headers: { "xi-api-key": this.key(), "content-type": "application/json" },
-      body: JSON.stringify({ text: req.text, model_id: MODEL, voice_settings }),
+      // Only v3 performs audio tags; older models would read "[shouts]" aloud.
+      body: JSON.stringify({ text: IS_V3 ? req.text : stripAudioTags(req.text), model_id: MODEL, voice_settings }),
     });
     if (!res.ok) {
       const body = await res.text();

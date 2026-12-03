@@ -7,6 +7,9 @@
     "start": "tsx src/main.ts",
     "demo": "tsx src/cli/demo.ts",
     "sfx": "tsx src/cli/make-sfx.ts",
+    "qa": "tsx src/cli/qa.ts",
+    "make": "tsx src/cli/make.ts",
+    "qa:setup": "tsx src/cli/qa-setup.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "higgsfield:example": "tsx src/cli/higgsfield-example.ts"
@@ -17,6 +20,7 @@
     "@higgsfield/client": "^0.2.6",
     "@met4citizen/headtts": "^1.4.0",
     "@supabase/supabase-js": "^2.120.0",
+    "@svm/db": "*",
     "@svm/engine": "*",
     "dotenv": "^17.2.0",
     "drizzle-orm": "^0.45.4",
@@ -24,10 +28,10 @@
     "pg-boss": "^12.40.1",
     "playwright": "^1.65.2",
     "postgres": "^4.2.0",
+    "sherpa-onnx-node": "^2.0.3",
     "three": "^0.187.0",
     "tsx": "^4.23.15",
-    "zod": "^4.6.7",
-    "@svm/db": "*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20",

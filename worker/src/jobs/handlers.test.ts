@@ -112,6 +112,23 @@ describe("job runner", () => {
     expect(deps.log.at(-1)).toBe("status:rendered");
   });
 
+  it("uploads the quality-gate contact sheet and keeps the gate result in the render report", async () => {
+    const qa = { contactSheet: "/tmp/contact.png", gate: { status: "needs_work", reasons: ["Median shot 7.3s"], warnings: [] } };
+    const deps = makeDeps({
+      renderVideo: async () => ({
+        report: { mp4Path: "/tmp/x.mp4", durationS: 30, renderer: "lowpoly3d", voiceProviders: ["kokoro"], costUsd: 0, costByProvider: {}, costEvents: [], warnings: [], scenes: [], elapsedS: 1, qa: qa as never },
+      }),
+      uploadContactSheet: async (_p, key) => {
+        deps.log.push(`sheet:${key}`);
+      },
+    });
+    await makeJobRunner(deps)({ jobId: "j5", type: "render_video", data: { projectId: "proj", versionId: "v1", renderId: "r5" } });
+    expect(deps.log).toContain("sheet:renders/proj/r5-contact.png");
+    const stored = deps.renders.r5.report as { qa: { contactSheetKey: string; gate: { status: string } } };
+    expect(stored.qa.contactSheetKey).toBe("renders/proj/r5-contact.png");
+    expect(stored.qa.gate.status).toBe("needs_work");
+  });
+
   it("pauses the queue and marks the job paused_cap when a spend cap is hit", async () => {
     const deps = makeDeps({
       renderVideo: async () => {
