@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CaptionStyle, VoiceTraits } from "./shotlist";
 
-export const RendererId = z.enum(["lowpoly3d", "generative"]);
+export const RendererId = z.enum(["lowpoly3d", "generative", "cinematic"]);
 export type RendererId = z.infer<typeof RendererId>;
 
 /**
@@ -40,6 +40,11 @@ export const StyleProfile = z.object({
   audio: z.object({
     narratorTraits: VoiceTraits.prefault({}),
     /**
+     * ElevenLabs model for this style, instead of ELEVENLABS_MODEL_ID. eleven_v3 performs audio tags but can
+     * sound flat over long narration; eleven_multilingual_v2 is steadier for documentary narration.
+     */
+    elevenlabsModel: z.string().optional(),
+    /**
      * Cast rules: the first rule whose `match` fits a character wins and pins
      * that provider voice id, so recurring roles keep the same voice across
      * videos. Characters that match no rule fall back to trait-based picking.
@@ -74,6 +79,43 @@ export const StyleProfile = z.object({
       model: z.string().default("kling-v2.5"),
       resolution: z.enum(["480p", "720p", "1080p"]).default("720p"),
       promptStyle: z.string().default(""),
+    })
+    .prefault({}),
+
+  /** Only used when renderer === "cinematic" (fact videos: AI stills, maps, callouts). */
+  cinematic: z
+    .object({
+      /**
+       * "higgsfield" generates each still; "placeholder" draws a labelled card
+       * instead (free, for testing the edit before buying image credits).
+       */
+      images: z.enum(["higgsfield", "placeholder"]).default("higgsfield"),
+      /**
+       * "ai": AI stills (or clips) as the main shots. "maps": no AI images at all: maps that fly
+       * between places, with headlines, place labels and Claude-drawn icons and cards (free).
+       */
+      visuals: z.enum(["ai", "maps"]).default("ai"),
+      /** Map look: "classic" (beige land, blue sea) or "terrain" (dark earthy land and sea, glowing red regions). */
+      mapTheme: z.enum(["classic", "terrain"]).default("classic"),
+      /** Higgsfield model endpoint for text-to-image. */
+      imageModel: z.string().default("bytedance/seedream/v5.0/pro/text-to-image"),
+      /** Appended to every image prompt so all stills share one look. */
+      stylePrompt: z
+        .string()
+        .default(
+          "stylized 3D render, realistic game-engine look like an animated history documentary, soft daylight, slightly desaturated colours, shallow depth of field, cinematic composition, vertical 9:16 frame, no text, no letters, no watermark",
+        ),
+      /**
+       * "higgsfield" turns every still into a short AI video clip (image-to-video), so things move
+       * inside the shot; "none" keeps stills with camera moves only.
+       */
+      video: z.enum(["none", "higgsfield"]).default("none"),
+      /** Higgsfield image-to-video endpoint. */
+      videoModel: z.string().default("kling-video/v2.5-turbo/standard/image-to-video"),
+      /** Clip length the model is asked for (Kling: 5 or 10). Shots reusing a still play different parts of its clip. */
+      clipSeconds: z.number().int().min(3).max(10).default(5),
+      /** Find each callout's target in the generated image with Claude vision. */
+      locateCallouts: z.boolean().default(true),
     })
     .prefault({}),
 

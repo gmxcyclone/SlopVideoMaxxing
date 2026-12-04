@@ -16,7 +16,6 @@ import { probeDurationS, toWav } from "../../ffmpeg";
  * No cloning. Library voices need a paid ElevenLabs plan for API use.
  */
 const MODEL = env.ELEVENLABS_MODEL_ID ?? "eleven_v3";
-const IS_V3 = /^eleven_v3/.test(MODEL);
 
 export class ElevenLabsVoiceProvider implements VoiceProvider {
   readonly id = "elevenlabs" as const;
@@ -87,14 +86,16 @@ export class ElevenLabsVoiceProvider implements VoiceProvider {
 
     const speed = req.traits?.pace === "fast" ? 1.1 : req.traits?.pace === "slow" ? 0.9 : 1.0;
     // v3 accepts stability only as 0 (creative), 0.5 (natural) or 1 (robust) and ignores style/speed.
-    const voice_settings = IS_V3
+    const model = req.model ?? MODEL;
+    const isV3 = /^eleven_v3/.test(model);
+    const voice_settings = isV3
       ? { stability: req.traits?.energy === "high" ? 0.0 : 0.5, similarity_boost: 0.8 }
       : { stability: 0.45, similarity_boost: 0.8, style: req.traits?.energy === "high" ? 0.6 : 0.2, speed };
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_128`, {
       method: "POST",
       headers: { "xi-api-key": this.key(), "content-type": "application/json" },
       // Only v3 performs audio tags; older models would read "[shouts]" aloud.
-      body: JSON.stringify({ text: IS_V3 ? req.text : stripAudioTags(req.text), model_id: MODEL, voice_settings }),
+      body: JSON.stringify({ text: isV3 ? req.text : stripAudioTags(req.text), model_id: model, voice_settings }),
     });
     if (!res.ok) {
       const body = await res.text();
@@ -119,7 +120,7 @@ export class ElevenLabsVoiceProvider implements VoiceProvider {
     const visemes = wordsToVisemes(words);
     const chars = req.text.length;
     const usd = chars * PRICES.elevenlabs.perCharacter;
-    cost.record({ provider: "elevenlabs", kind: "tts", units: chars, unitLabel: "chars", usd, note: MODEL });
+    cost.record({ provider: "elevenlabs", kind: "tts", units: chars, unitLabel: "chars", usd, note: model });
     return { audioPath: req.outPath, durationS, words, visemes, voiceId, characters: chars, costUsd: usd };
   }
 }

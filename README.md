@@ -46,6 +46,24 @@ npm run demo -w worker                         # auto: ElevenLabs if configured,
 
 Output lands in `worker/out/demo-<voice>-<timestamp>/final.mp4` with `report.json` (cost, providers, warnings) and `timed-shotlist.json`.
 
+## Fact videos ("Did you know…", cinematic renderer)
+
+```bash
+npm run facts -w worker -- --style maps --topic "how the British Empire grew"  # free: maps, place names and Claude-drawn icons (no image credits)
+npm run facts -w worker -- --topic "why clouds float" --images placeholder   # free placeholder cards instead of AI images
+npm run facts -w worker -- --topic "the British Empire at its largest"       # AI stills animated into Kling clips (needs Higgsfield credits)
+npm run facts -w worker -- --topic "..." --video none                       # AI stills with camera moves only (cheaper)
+npm run facts -w worker -- --from worker/out/facts-<time>                    # re-render an earlier script and shot list (add --new-shots for a fresh shot list)
+```
+
+One narrator, a fact-checked script, and a new shot every ~2 s. Shots are AI stills turned into short AI video clips (Higgsfield Kling image-to-video, so things move inside the shot), real world maps (Natural Earth borders, countries filled in one by one), or big title cards, with "NO GLASS"-style callouts on a pointer line and one-word captions. In the web app, **Styles → Create fact-video profile** makes a style that routes ideas, script and shot list through `worker/src/story/facts.ts`. Set the profile's `cinematic.images` to `"placeholder"` to test without image credits. Code: `worker/src/render/cinematic/`.
+
+**Where the finished video is:** every CLI run copies the finished video (voice, music and captions mixed in) to `worker/out/videos/<title>-<time>.mp4` and prints that path. The `worker/out/facts-<time>/` folder keeps the working pieces: `video.mp4` is the silent picture track, `scenes/` the per-sentence clips, and the voice folder the per-line audio cut from one take. Only the file in `out/videos/` (also `final.mp4` in the run folder) is the complete video.
+
+**Map style (`--style maps`, or Styles → Create map-facts profile):** narrated in a British voice (ElevenLabs "George"); the story cuts between a terrain world map that flies from place to place (with animated route lines) and full-screen scenes drawn by Claude, with spaced place names, a big headline with a badge, numbered step tiles, and small icons and picture cards drawn by Claude as SVG (`worker/src/story/art.ts`). It costs only Claude and the voice.
+
+**Voice:** each narrator's whole script is voiced as one take and cut back into lines at the pauses between them (`worker/src/pipeline/voice-takes.ts`), so the voice no longer changes from sentence to sentence. Dialogue is grouped the same way per run of lines by one speaker.
+
 ## Tests
 
 ```bash

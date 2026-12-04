@@ -14,6 +14,21 @@ Updated 2026-12-02 (Milestones 1 and 3 complete; Milestone 2 blocked on Higgsfie
 - Database (Supabase Postgres, Drizzle, SQL migrations), job queue (pg-boss), object storage (Supabase Storage), cost events, spend caps with queue pause/resume, versions with restore, live job progress.
 - Tests (35): shot-list schema, timing, capabilities, renderer contract (fake + real headless render), alignment, spend caps, memory queue, job runner (done/failed/paused_cap/render).
 
+## Fact videos (cinematic renderer, added 2026-12-03)
+
+- `npm run facts -w worker -- --topic "..." [--images placeholder]`, or the web flow with a profile made by **Styles → Create fact-video profile**.
+- Script: one narrator, ~145 words for ~58 s, then a separate fact-check pass that flags shaky claims and forces a rewrite (`worker/src/story/facts.ts`).
+- Shot list: one scene per sentence, 1–3 shots per scene timed by word index, stills reused across shots, maps (flat or globe, Natural Earth 1:50m borders via `world-atlas`) and title cards; validated with one repair pass that names unknown countries.
+- Renderer (`worker/src/render/cinematic/`): 2D canvas in headless Chromium (no WebGL); Ken Burns moves, 7% zoom punch on every cut, callouts pinned in image space so they track the camera, one-word captions, vignette.
+- **AI stills are not verified yet**: the Higgsfield account has no credits (2026-12-03: `bytedance/seedream/v5.0/pro/text-to-image` answers "Not enough credits"; the v4 id answers 404). Listed price $0.054/image, so ~$0.55 of images per video. Until credits are added set the profile's `cinematic.images` to `"placeholder"`. `npx tsx src/cli/hf-still-test.ts <model> <outDir>` (in worker/) makes one paid test image.
+- **AI clips (default in the facts profile, `cinematic.video: "higgsfield"`)**: each still is animated into a 5 s clip with `kling-video/v2.5-turbo/standard/image-to-video` (inputs `prompt`, `image_url`, `duration` 5|10, `negative_prompt`; output `video.url`, per docs.higgsfield.ai). The shot list writes a `motion` line per image. Shots that reuse a still play different moments of its clip (back and forth if they run past its end). Clip frames are extracted once to JPEGs and drawn under the callouts and captions. Estimated ~$0.16 per clip at the Kling 2.5 rate, so ~$1.60 of clips + ~$0.55 of stills per 10-image video; the price is not confirmed on the dashboard. Not run against the real API yet (no credits); tested with local ffmpeg stand-ins.
+- Callouts are located on the still, which is the clip's first frame; if the clip moves the object a lot, a label can drift off it later in the clip.
+- Callout points come from Claude vision on each generated image (cached next to the image); with placeholder images the shot list's guessed x/y are used.
+- Maps show today's borders; a historical empire is drawn as the modern countries it covered.
+- **Map style (free, added 2026-12-03)**: `mapFactsStyleProfile` / `--style maps`, narrated by ElevenLabs "George" (British, pinned by a voice rule). Shots alternate between maps (camera flies continent → region → city, zoom up to 40, animated route lines) and full-screen drawn scenes (`kind: "art"`, at least ~40% of shots); the builder rejects too few shots, near-identical map shots in a row, 3 maps in a row and scenes used more than twice, with two repair passes. Big numbers go in headlines (no title cards). terrain texture drawn in code (no satellite imagery; a NASA Blue Marble basemap is a possible later upgrade), spaced place labels, headline + badge, step tiles, and Claude-drawn SVG icons and cards (`worker/src/story/art.ts`; sanitised: no scripts, links or embedded images; a piece that fails twice stops the run rather than being skipped).
+- **Voice takes**: lines are voiced as one take per run of same-speaker lines and cut at the word gaps (`worker/src/pipeline/voice-takes.ts`), fixing the voice changing between lines. If the provider's words don't line up with the lines, it falls back to per-line voicing and adds a render warning.
+- **Finished videos**: the facts CLI copies `final.mp4` to `worker/out/videos/<title>-<time>.mp4`. Earlier confusion came from the run folder's silent `video.mp4` and per-scene clips.
+
 ## Stubbed or not built yet
 
 | Item | State |

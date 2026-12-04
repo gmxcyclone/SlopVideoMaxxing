@@ -22,6 +22,7 @@ import { assembleVideo } from "../assemble";
 import { runQa, type QaReport } from "../qa/index";
 import { asrStatus, checkLineAudio, type LineVerdict } from "../qa/transcript";
 import { trimLineSilence } from "./trim-silence";
+import { cutLine, cutTake, groupTakes, type LineRef } from "./voice-takes";
 
 export interface RenderVideoOptions {
   shotList: ShotListInput;
@@ -61,6 +62,12 @@ export interface RenderReport {
   elapsedS: number;
 }
 
+/** A renderer's status for this profile (the cinematic renderer depends on the profile's image source). */
+async function rendererStatus(profile: StyleProfile) {
+  const r = getRenderer(profile.renderer) as ReturnType<typeof getRenderer> & { statusFor?: (p: StyleProfile) => Awaited<ReturnType<ReturnType<typeof getRenderer>["status"]>> };
+  return r.statusFor ? r.statusFor(profile) : r.status();
+}
+
 /** First matching profile cast rule → pinned voice id for this provider, else undefined. */
 export function castVoiceFor(profile: StyleProfile, character: ShotList["characters"][number], providerId: string): string | undefined {
   for (const rule of profile.audio.voiceRules) {
@@ -87,6 +94,10 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
   const progress: ProgressFn = (f, m) => opts.onProgress?.(f, m);
   await mkdir(opts.outDir, { recursive: true });
 
+  // Fail before paying for voices when the renderer can't run for this profile.
+  const early = await rendererStatus(profile);
+  if (!early.configured) throw new Error(`Renderer "${profile.renderer}" is unavailable: ${early.reason}`);
+
   // 1. Voices
   const verify = opts.verifyLine === false ? null : (opts.verifyLine ?? (asrStatus().configured ? checkLineAudio : null));
   if (!verify && opts.verifyLine !== false) warnings.push("voiced lines were not checked for mispronunciations: the speech model is not installed (npm run qa:setup -w worker)");
@@ -96,43 +107,70 @@ export async function renderVideo(opts: RenderVideoOptions): Promise<{ report: R
   const sceneTimings: SceneTiming[] = [];
   const totalLines = shotList.scenes.reduce((s, sc) => s + sc.lines.length, 0);
   let doneLines = 0;
-  for (const scene of shotList.scenes) {
-    const synthesized = [];
-    for (let li = 0; li < scene.lines.length; li++) {
-      const line = scene.lines[li];
-      const character = shotList.characters.find((c) => c.id === line.characterId)!;
-      const requested = opts.voice ?? character.voice.provider;
-      const { provider, note } = resolveVoiceProvider(requested);
-      if (note) voiceNote = note;
-      providersUsed.add(provider.id);
-      const storedId = character.voice.voiceId[provider.id] ?? castVoiceFor(profile, character, provider.id);
-      const voiceId = storedId ?? (await provider.pickVoice(character.voice.traits));
-      const outPath = join(opts.outDir, "voice", `s${scene.index}-l${li}-${provider.id}.wav`);
-      let r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);
-      if (verify) {
-        // Kokoro gives the same take every time, so only voices that vary are retried.
-        const retries = provider.id === "kokoro" ? 0 : (opts.maxVoiceRetries ?? 2);
-        let verdict = await verify(r.audioPath, line.text, names);
-        for (let attempt = 1; !verdict.ok && attempt <= retries; attempt++) {
-          progress((doneLines / totalLines) * 0.25, `re-voicing line ${doneLines + 1} (${verdict.problems.join("; ")})`);
-          r = await provider.synthesize({ text: line.text, voiceId, traits: character.voice.traits, outPath }, cost);
-          verdict = await verify(r.audioPath, line.text, names);
-          if (verdict.ok) warnings.push(`scene ${scene.index} line ${li}: re-voiced ${attempt}× (${line.text.slice(0, 50)})`);
-        }
-        if (!verdict.ok) warnings.push(`scene ${scene.index} line ${li} still ${verdict.problems.join("; ")} after ${retries} retries: heard "${verdict.heard}"`);
+
+  /** Voices one text for one character, re-voicing when the check hears a problem. */
+  const voiceText = async (characterId: string, text: string, outPath: string, label: string) => {
+    const character = shotList.characters.find((c) => c.id === characterId)!;
+    const requested = opts.voice ?? character.voice.provider;
+    const { provider, note } = resolveVoiceProvider(requested);
+    if (note) voiceNote = note;
+    providersUsed.add(provider.id);
+    const storedId = character.voice.voiceId[provider.id] ?? castVoiceFor(profile, character, provider.id);
+    const voiceId = storedId ?? (await provider.pickVoice(character.voice.traits));
+    const file = outPath.replace(/\.wav$/, `-${provider.id}.wav`);
+    let r = await provider.synthesize({ text, voiceId, traits: character.voice.traits, model: provider.id === "elevenlabs" ? profile.audio.elevenlabsModel : undefined, outPath: file }, cost);
+    if (verify) {
+      // Kokoro gives the same take every time, so only voices that vary are retried.
+      const retries = provider.id === "kokoro" ? 0 : (opts.maxVoiceRetries ?? 2);
+      let verdict = await verify(r.audioPath, text, names);
+      for (let attempt = 1; !verdict.ok && attempt <= retries; attempt++) {
+        progress((doneLines / totalLines) * 0.25, `re-voicing ${label} (${verdict.problems.join("; ")})`);
+        r = await provider.synthesize({ text, voiceId, traits: character.voice.traits, model: provider.id === "elevenlabs" ? profile.audio.elevenlabsModel : undefined, outPath: file }, cost);
+        verdict = await verify(r.audioPath, text, names);
+        if (verdict.ok) warnings.push(`${label}: re-voiced ${attempt}× (${text.slice(0, 50)})`);
       }
-      if (opts.trimSilence !== false) r = await trimLineSilence(r);
-      synthesized.push({ ...r, voiceProvider: provider.id });
-      doneLines++;
-      progress((doneLines / totalLines) * 0.25, `voice ${doneLines}/${totalLines} (${provider.id})`);
+      if (!verdict.ok) warnings.push(`${label} still ${verdict.problems.join("; ")} after ${retries} retries: heard "${verdict.heard}"`);
     }
+    return { r, providerId: provider.id };
+  };
+
+  // Consecutive lines by one speaker are voiced as one take, so the voice stays the same across them.
+  const refs: LineRef[] = shotList.scenes.flatMap((sc) => sc.lines.map((l, li) => ({ scene: sc.index, line: li, characterId: l.characterId, text: l.text })));
+  const voiced = new Map<string, Awaited<ReturnType<typeof voiceText>>["r"] & { voiceProvider: string }>();
+  const takes = groupTakes(refs);
+  for (const [ti, take] of takes.entries()) {
+    const label = take.lines.length > 1 ? `take ${ti + 1} (scenes ${take.lines[0].scene}–${take.lines[take.lines.length - 1].scene})` : `scene ${take.lines[0].scene} line ${take.lines[0].line}`;
+    const { r, providerId } = await voiceText(take.characterId, take.text, join(opts.outDir, "voice", `take-${String(ti).padStart(2, "0")}.wav`), label);
+    const cuts = take.lines.length > 1 ? cutTake(r.words, take.lines.map((l) => l.text), r.durationS) : [{ startS: 0, endS: r.durationS, from: 0, to: r.words.length }];
+    if (!cuts) {
+      // The take's words don't line up with its lines: voice them one by one instead (the old way).
+      warnings.push(`${label}: word timings didn't match the lines, so its ${take.lines.length} lines were voiced separately (the voice may vary between them)`);
+      for (const l of take.lines) {
+        const one = await voiceText(l.characterId, l.text, join(opts.outDir, "voice", `s${l.scene}-l${l.line}.wav`), `scene ${l.scene} line ${l.line}`);
+        voiced.set(`${l.scene}:${l.line}`, { ...(opts.trimSilence !== false ? await trimLineSilence(one.r) : one.r), voiceProvider: one.providerId });
+        doneLines++;
+      }
+      continue;
+    }
+    for (const [ci, cut] of cuts.entries()) {
+      const l = take.lines[ci];
+      let piece = take.lines.length > 1 ? await cutLine(r, cut, join(opts.outDir, "voice", `s${l.scene}-l${l.line}-${providerId}.wav`)) : r;
+      if (opts.trimSilence !== false) piece = await trimLineSilence(piece);
+      voiced.set(`${l.scene}:${l.line}`, { ...piece, voiceProvider: providerId });
+      doneLines++;
+    }
+    progress((doneLines / totalLines) * 0.25, `voice ${doneLines}/${totalLines} lines (${takes.length} take${takes.length === 1 ? "" : "s"})`);
+  }
+  for (const scene of shotList.scenes) {
+    const synthesized = scene.lines.map((_, li) => voiced.get(`${scene.index}:${li}`)!);
     sceneTimings.push(buildSceneTiming(shotList, scene.index, synthesized));
   }
+
   const timed = buildTimedShotList(shotList, sceneTimings);
 
   // 2. Scenes
   const renderer = getRenderer(profile.renderer);
-  const status = await renderer.status();
+  const status = await rendererStatus(profile);
   if (!status.configured) throw new Error(`Renderer "${profile.renderer}" is unavailable: ${status.reason}`);
   cost.assertCanSpend(renderer.estimateCostUsd(timed, profile));
   const clips: SceneClip[] = [];

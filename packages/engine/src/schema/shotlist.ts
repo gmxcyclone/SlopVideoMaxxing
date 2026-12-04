@@ -159,8 +159,118 @@ export const CaptionStyle = z.object({
   wordsPerScreen: z.number().int().min(1).max(8).default(3),
   uppercase: z.boolean().default(true),
   highlightMode: z.enum(["current_word", "none"]).default("current_word"),
+  /** Font weight (the cinematic renderer; small subtitles read better lighter). */
+  weight: z.number().int().min(100).max(900).default(900),
 });
 export type CaptionStyle = z.infer<typeof CaptionStyle>;
+
+/* ---------- Cinematic shots (fact videos, renderer "cinematic") ---------- */
+
+/** A label pinned to a point in the frame by a leader line ("NO GLASS" style). */
+export const Callout = z.object({
+  text: z.string().min(1).max(40),
+  /** What the line points at, used to find it in the generated image ("the open side door"). */
+  target: z.string().max(120).default(""),
+  /** Point the line ends at, 0..1 of the frame (x right, y down). A guess until it is located in the image. */
+  x: z.number().min(0).max(1).default(0.5),
+  y: z.number().min(0).max(1).default(0.5),
+  /** On map shots: place the point at this longitude/latitude instead of x/y. */
+  lonLat: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).optional(),
+  /** Scene word index (0 = the scene's first spoken word) at which the callout pops in. */
+  atWord: z.number().int().min(0).default(0),
+  color: Hex.default("#ff5a1f"),
+  /** "pointer": label on a line to a dot ("NO GLASS"). "place": a spaced-out place name sitting on the point ("B U R S A"). */
+  style: z.enum(["pointer", "place"]).default("pointer"),
+});
+export type Callout = z.infer<typeof Callout>;
+
+/** A world map with countries filled in, drawn from Natural Earth borders (world-atlas). */
+export const MapSpec = z.object({
+  /** Country names as world-atlas spells them (see worker/src/render/cinematic/geo.ts). */
+  highlight: z.array(z.string()).default([]),
+  /** Fill the highlighted countries one after another across the shot instead of all at once. */
+  reveal: z.boolean().default(true),
+  /** [longitude, latitude] the map is centred on. */
+  center: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).default([10, 20]),
+  /**
+   * "flat": the world laid out (Natural Earth projection), best for things spread across the globe.
+   * "globe": a 3D-looking globe centred on `center`, best for one region or country.
+   */
+  projection: z.enum(["flat", "globe"]).default("flat"),
+  /** Flat: 1 = the whole world fits the frame width. Globe: 1 = the globe fits the frame width. 2 = twice as close. */
+  zoom: z.number().min(1).max(40).default(1.6),
+  color: Hex.default("#e0352b"),
+  /** A journey drawn as an animated line through these [lon, lat] points, with an arrow at its tip. */
+  route: z.array(z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)])).min(2).max(10).optional(),
+});
+export type MapSpec = z.infer<typeof MapSpec>;
+
+export const ShotMotion = z.enum(["push_in", "pull_out", "pan_left", "pan_right", "pan_up", "pan_down"]);
+
+export const Shot = z.object({
+  /** Scene word index where this shot starts; the first shot of a scene starts at 0. */
+  fromWord: z.number().int().min(0).default(0),
+  kind: z.enum(["image", "map", "title", "art"]).default("image"),
+  /** For kind "image": id in ShotList.images. Several shots may reuse one image with different framing. */
+  imageId: z.string().optional(),
+  /** For kind "art": a full-frame drawn scene (ShotList.art, kind "scene") with a camera move. */
+  artId: z.string().optional(),
+  map: MapSpec.optional(),
+  /** For kind "title": a big headline card (e.g. "1922", "500 TONNES"). */
+  title: z.string().max(40).optional(),
+  motion: ShotMotion.default("push_in"),
+  /** Point of the image the camera frames, 0..1. */
+  focus: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).default([0.5, 0.5]),
+  /** Zoom at the start of the shot (1 = whole image), zoomEnd at the end. */
+  zoom: z.number().min(1).max(4).default(1.05),
+  zoomEnd: z.number().min(1).max(4).optional(),
+  callouts: z.array(Callout).max(3).default([]),
+  /** Big headline over the top of the shot ("4 SWAPS"), with an optional small badge under it ("THE KEBAB SKEWER"). */
+  headline: z.object({ text: z.string().min(1).max(24), sub: z.string().max(32).optional() }).optional(),
+  /** Numbered tiles for a list or sequence ("1 2 3", the current one large). */
+  steps: z.object({ current: z.number().int().min(1).max(8), total: z.number().int().min(2).max(8) }).optional(),
+  /** Drawn art (ShotList.art, kind "icon") pinned on the shot, bobbing gently over a shadow. */
+  icons: z
+    .array(
+      z.object({
+        artId: z.string(),
+        /** On map shots: where the icon stands. Otherwise x/y in 0..1 of the frame. */
+        lonLat: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).optional(),
+        x: z.number().min(0).max(1).default(0.5),
+        y: z.number().min(0).max(1).default(0.5),
+        /** Icon width as a fraction of the frame width. */
+        size: z.number().min(0.08).max(0.6).default(0.3),
+        atWord: z.number().int().min(0).default(0),
+      }),
+    )
+    .max(3)
+    .default([]),
+  /** Drawn picture (ShotList.art, kind "card") shown as a tilted framed card near the top. */
+  card: z.object({ artId: z.string(), atWord: z.number().int().min(0).default(0) }).optional(),
+});
+export type Shot = z.infer<typeof Shot>;
+
+/** Art drawn by Claude as SVG (free), for icons pinned on maps and picture cards. */
+export const ArtSpec = z.object({
+  id: z.string().min(1),
+  /** icon: an object standing on a map; card: a small framed picture; scene: a full-frame portrait illustration. */
+  kind: z.enum(["icon", "card", "scene"]),
+  /** What to draw, for the artist step. */
+  description: z.string().min(1).max(600),
+  /** The finished SVG; empty until the art step has run. */
+  svg: z.string().max(120_000).default(""),
+});
+export type ArtSpec = z.infer<typeof ArtSpec>;
+
+/** One generated still, shared by every shot that names its id. */
+export const ImageSpec = z.object({
+  id: z.string().min(1),
+  /** Full prompt for the image model, without the profile's style suffix. */
+  prompt: z.string().min(1).max(1200),
+  /** When the profile animates stills: what moves in the clip ("the tank lurches forward, mud spraying from its tracks"). */
+  motion: z.string().max(400).default(""),
+});
+export type ImageSpec = z.infer<typeof ImageSpec>;
 
 export const Scene = z.object({
   index: z.number().int().min(0),
@@ -174,6 +284,8 @@ export const Scene = z.object({
   padS: z.number().min(0).max(5).default(0.4),
   /** Hook text burned into the first frames, if any. */
   overlayText: z.string().max(80).optional(),
+  /** Cinematic renderer only: the shots this scene cuts between, in order. Other renderers ignore it. */
+  shots: z.array(Shot).max(8).optional(),
 });
 export type Scene = z.infer<typeof Scene>;
 
@@ -193,8 +305,29 @@ export const ShotList = z
         gainDb: z.number().default(-18),
       })
       .optional(),
+    /** Stills for the cinematic renderer's image shots. */
+    images: z.array(ImageSpec).default([]),
+    /** Claude-drawn SVG art for icons and cards. */
+    art: z.array(ArtSpec).default([]),
   })
   .superRefine((sl, ctx) => {
+    const imageIds = new Set(sl.images.map((im) => im.id));
+    const artKind = new Map(sl.art.map((a) => [a.id, a.kind]));
+    sl.scenes.forEach((scene, i) => {
+      scene.shots?.forEach((shot, j) => {
+        const path = ["scenes", i, "shots", j];
+        if (j === 0 && shot.fromWord !== 0) ctx.addIssue({ code: "custom", message: "the first shot of a scene must start at word 0", path: [...path, "fromWord"] });
+        if (j > 0 && shot.fromWord <= scene.shots![j - 1].fromWord) ctx.addIssue({ code: "custom", message: "shots must start at increasing word indexes", path: [...path, "fromWord"] });
+        if (shot.kind === "image" && (!shot.imageId || !imageIds.has(shot.imageId))) ctx.addIssue({ code: "custom", message: `image shot needs an imageId from images (got ${shot.imageId ?? "none"})`, path: [...path, "imageId"] });
+        if (shot.kind === "map" && !shot.map) ctx.addIssue({ code: "custom", message: "map shot needs map", path: [...path, "map"] });
+        if (shot.kind === "art" && artKind.get(shot.artId ?? "") !== "scene") ctx.addIssue({ code: "custom", message: `art shot needs an art id of kind "scene" (got ${shot.artId ?? "none"})`, path: [...path, "artId"] });
+        if (shot.kind === "title" && !shot.title) ctx.addIssue({ code: "custom", message: "title shot needs title", path: [...path, "title"] });
+        shot.icons.forEach((ic, k) => {
+          if (artKind.get(ic.artId) !== "icon") ctx.addIssue({ code: "custom", message: `icon needs an art id of kind "icon" (got ${ic.artId})`, path: [...path, "icons", k, "artId"] });
+        });
+        if (shot.card && artKind.get(shot.card.artId) !== "card") ctx.addIssue({ code: "custom", message: `card needs an art id of kind "card" (got ${shot.card.artId})`, path: [...path, "card", "artId"] });
+      });
+    });
     const ids = new Set(sl.characters.map((c) => c.id));
     if (ids.size !== sl.characters.length) {
       ctx.addIssue({ code: "custom", message: "duplicate character id", path: ["characters"] });
@@ -276,5 +409,9 @@ export type TimedShotList = z.infer<typeof TimedShotList>;
 export function sceneFingerprint(sl: ShotList, sceneIndex: number): string {
   const scene = sl.scenes[sceneIndex];
   const chars = scene.placements.map((p) => sl.characters.find((c) => c.id === p.characterId));
-  return JSON.stringify({ scene, chars, captionStyle: sl.captionStyle, w: sl.width, h: sl.height, fps: sl.fps });
+  const imageIds = new Set((scene.shots ?? []).map((s) => s.imageId).filter(Boolean));
+  const images = sl.images.filter((im) => imageIds.has(im.id));
+  const artIds = new Set((scene.shots ?? []).flatMap((s) => [s.artId, s.card?.artId, ...s.icons.map((i) => i.artId)]).filter(Boolean));
+  const art = sl.art.filter((a) => artIds.has(a.id));
+  return JSON.stringify({ scene, chars, images, art, captionStyle: sl.captionStyle, w: sl.width, h: sl.height, fps: sl.fps });
 }

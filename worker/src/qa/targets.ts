@@ -4,11 +4,12 @@
  * Every render is measured the same way the reference reels were.
  */
 
-export type VideoFormat = "skit" | "storytime";
+export type VideoFormat = "skit" | "storytime" | "explainer";
 
 export const LENGTH_TARGET_S: Record<VideoFormat, [number, number]> = {
   skit: [40, 60],
   storytime: [120, 165],
+  explainer: [50, 75],
 };
 
 export const TARGETS = {

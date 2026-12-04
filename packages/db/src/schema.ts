@@ -10,7 +10,7 @@ export interface Script {
   lines: Array<{ characterId: string; text: string; emotion?: string }>;
   /** Free-form notes from the writer step (tone, twist), shown to the user. */
   notes?: string;
-  /** "skit" or "storytime" (worker/src/story/formats.ts). */
+  /** "skit", "storytime" or "explainer" (worker/src/story/formats.ts). */
   format?: string;
   catchphrase?: string;
   /** The writer's self-check against the format beats: the first draft's, and the rewrite's if there was one. */

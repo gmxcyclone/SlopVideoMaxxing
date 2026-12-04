@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { listProfiles } from "@svm/db";
 import { Nav } from "@/components/nav";
 import { Card, Page, btn } from "@/components/ui";
-import { createDemoProfile } from "@/lib/actions";
+import { createDemoProfile, createFactsProfile, createMapFactsProfile } from "@/lib/actions";
 import { env } from "@/lib/server";
 
 async function ProfileList() {
@@ -33,11 +33,23 @@ export default function ProfilesPage() {
       <Page
         title="Style profiles"
         aside={
-          <form action={createDemoProfile}>
-            <button type="submit" className={btn}>
-              Create demo profile
-            </button>
-          </form>
+          <div className="flex gap-2">
+            <form action={createDemoProfile}>
+              <button type="submit" className={btn}>
+                Create demo profile
+              </button>
+            </form>
+            <form action={createFactsProfile}>
+              <button type="submit" className={btn}>
+                Create fact-video profile
+              </button>
+            </form>
+            <form action={createMapFactsProfile}>
+              <button type="submit" className={btn}>
+                Create map-facts profile (free)
+              </button>
+            </form>
+          </div>
         }
       >
         <Card>

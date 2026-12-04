@@ -103,7 +103,7 @@ export async function runQa(o: RunQaOptions): Promise<QaReport> {
 /** The metrics table in the brief's format, with the benchmark columns beside ours. */
 export function qaTable(r: QaReport, label = "This render"): string {
   const rows: Array<[string, (x: Record<string, number>) => string, string]> = [
-    ["Length", (x) => `${x.lengthS}s`, "skit 40–60s, storytime 120–165s"],
+    ["Length", (x) => `${x.lengthS}s`, "skit 40–60s, storytime 120–165s, explainer 50–75s"],
     ["Shots", (x) => `${x.shots}`, "n/a"],
     ["Median shot", (x) => `${x.medianShotS}s`, "≤ 1.5s"],
     ["Longest shot", (x) => `${x.longestShotS}s`, "≤ 3.0s"],

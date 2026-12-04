@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { parseShotList, parseStyleProfile, ShotList, StyleProfile, type ShotListInput } from "@svm/engine";
-import { demoStyleProfile } from "@svm/engine/fixtures";
+import { demoStyleProfile, factsStyleProfile, mapFactsStyleProfile } from "@svm/engine/fixtures";
 import {
   createJob,
   createVersion,
@@ -77,6 +77,22 @@ export async function createDemoProfile(): Promise<void> {
   redirect(`/profiles/${row.id}`);
 }
 
+/** "Did you know" fact videos: cinematic renderer, placeholder images until Higgsfield has credits. */
+export async function createFactsProfile(): Promise<void> {
+  await assertAuthed();
+  const p = parseStyleProfile(factsStyleProfile);
+  const [row] = await getDb().insert(styleProfiles).values({ name: p.name, renderer: p.renderer, profile: p }).returning();
+  redirect(`/profiles/${row.id}`);
+}
+
+/** Map-story fact videos: maps, place labels and Claude-drawn icons. No paid images. */
+export async function createMapFactsProfile(): Promise<void> {
+  await assertAuthed();
+  const p = parseStyleProfile(mapFactsStyleProfile);
+  const [row] = await getDb().insert(styleProfiles).values({ name: p.name, renderer: p.renderer, profile: p }).returning();
+  redirect(`/profiles/${row.id}`);
+}
+
 export async function saveProfile(id: string, profileJson: string, referenceVideoUrl: string): Promise<ActionResult> {
   try {
     await assertAuthed();
@@ -95,8 +111,8 @@ export async function saveProfile(id: string, profileJson: string, referenceVide
 /* ---------- create flow ---------- */
 
 /** "auto" lets the worker pick from the style profile's length (worker/src/story/formats.ts). */
-type FormatChoice = "auto" | "skit" | "storytime";
-const formatOrNull = (f?: FormatChoice) => (f === "skit" || f === "storytime" ? f : null);
+type FormatChoice = "auto" | "skit" | "storytime" | "explainer";
+const formatOrNull = (f?: FormatChoice) => (f === "skit" || f === "storytime" || f === "explainer" ? f : null);
 
 export async function requestIdeas(profileId: string, topic: string, format?: FormatChoice): Promise<ActionResult<{ jobId: string }>> {
   try {

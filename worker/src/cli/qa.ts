@@ -5,7 +5,7 @@
  *   npm run qa -w worker -- --render c1417bc6 --save   # also store qa in renders.report and upload the contact sheet
  *   npm run qa -w worker -- --mp4 path/to/final.mp4 --shotlist shotlist.json [--timed timed-shotlist.json]
  *
- * Options: --format skit|storytime (otherwise either length range passes).
+ * Options: --format skit|storytime|explainer (otherwise either length range passes).
  * Reading is safe to run while another machine's worker is running; --save writes only this render's row.
  */
 import { existsSync } from "node:fs";
@@ -30,7 +30,7 @@ const { values } = parseArgs({
 });
 
 const format = values.format as VideoFormat | undefined;
-if (format && format !== "skit" && format !== "storytime") throw new Error("--format must be skit or storytime");
+if (format && !["skit", "storytime", "explainer"].includes(format)) throw new Error("--format must be skit, storytime or explainer");
 
 const readJson = async <T>(p: string): Promise<T> => JSON.parse(await readFile(p, "utf8")) as T;
 const progress = (_f: number, m: string) => console.error(m);

@@ -87,10 +87,20 @@ export const PRICES = {
       "kling-o1": 0.0632,
       "seedance-2.5": 0.1177,
       "minimax-h3-lite": 0.025,
+      // Image-to-video endpoints (Kling 2.5 rate above; not confirmed on the dashboard).
+      "kling-video/v2.5-turbo/standard/image-to-video": 0.0315,
     } as Record<string, number>,
+    /** Used when a video model is not listed above. */
+    perSecondFallback: 0.1,
     perImage: {
       "soul-2": 0.0032,
+      // Higgsfield model page list price at 1k–1.5k (2026-12-03). The id was confirmed by the API
+      // ("Not enough credits", not 404); the v4 id returns 404.
+      "bytedance/seedream/v5.0/pro/text-to-image": 0.054,
+      "flux-pro/kontext/max/text-to-image": 0.08,
     } as Record<string, number>,
+    /** Used when an image model is not listed above. */
+    perImageFallback: 0.08,
   },
   kokoro: { perCharacter: 0 },
   /** Local render time has no cash cost; tracked as minutes for the report. */

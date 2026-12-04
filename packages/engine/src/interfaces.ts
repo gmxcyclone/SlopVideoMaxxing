@@ -30,6 +30,8 @@ export interface SynthesizeRequest {
   text: string;
   voiceId?: string;
   traits?: VoiceTraits;
+  /** Provider model to use instead of the provider's default (e.g. ElevenLabs "eleven_multilingual_v2"). */
+  model?: string;
   /** Absolute path for the WAV/MP3 output. */
   outPath: string;
 }

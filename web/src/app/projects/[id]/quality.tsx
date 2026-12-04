@@ -43,7 +43,7 @@ export function QualityPanel({ renderId, report }: { renderId: string; report: u
 
   const len = qa.durationS;
   const rows = [
-    row("Length", `${len.toFixed(1)}s`, "skit 40–60s · storytime 120–165s", (len >= 40 && len <= 60) || (len >= 120 && len <= 165)),
+    row("Length", `${len.toFixed(1)}s`, "skit 40–60s · storytime 120–165s · explainer 50–75s", (len >= 40 && len <= 60) || (len >= 120 && len <= 165) || (len >= 50 && len <= 75)),
     row("Shots", String(qa.cuts.shots), "—", true),
     row("Median shot", `${qa.cuts.medianShotS}s`, "≤ 1.5s", qa.cuts.medianShotS <= 1.5),
     row("Longest shot", `${qa.cuts.longestShotS}s`, "≤ 3.0s", qa.cuts.longestShotS <= 3),

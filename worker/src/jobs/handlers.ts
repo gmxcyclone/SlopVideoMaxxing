@@ -3,6 +3,7 @@ import { CostTracker, SpendCapError, parseShotList, type CostEvent, type LLMProv
 import type { JobEnvelope, JobQueue, JobType, Script } from "@svm/db";
 import { generateIdeas, generateScript, generateShotList, type Idea } from "../story/generate";
 import { designCharacter, editCharacter } from "../story/characters";
+import { generateFactsIdeas, generateFactsScript, generateFactsShotList } from "../story/facts";
 import type { VideoFormat } from "../story/formats";
 import type { RenderReport } from "../pipeline/render-video";
 
@@ -65,7 +66,11 @@ Object.assign(handlers, {
     if (!profile) throw new Error(`profile ${input.profileId} not found`);
     const cost = await trackerFor(deps);
     await deps.updateJob(job.jobId, { progress: 0.2, message: "asking the writer for ideas" });
-    const ideas = await generateIdeas(deps.llm, profile.profile, input.topic, input.n ?? 5, cost, input.format);
+    // Cinematic profiles make "Did you know" fact videos (worker/src/story/facts.ts).
+    const ideas =
+      profile.profile.renderer === "cinematic"
+        ? await generateFactsIdeas(deps.llm, profile.profile, input.topic, input.n ?? 5, cost)
+        : await generateIdeas(deps.llm, profile.profile, input.topic, input.n ?? 5, cost, input.format);
     await deps.recordCostEvents(cost.events, { jobId: job.jobId });
     return { ideas, costUsd: cost.totalUsd };
   },
@@ -82,14 +87,17 @@ Object.assign(handlers, {
     const cast = (input.castIds ?? []).map((id) => castRows.find((r) => r.id === id)?.character).filter((c): c is CharacterT => Boolean(c));
     await deps.updateJob(job.jobId, { progress: 0.2, message: cast.length ? `writing the script for ${cast.map((c) => c.name).join(", ")}` : "writing the script" });
     try {
-      const script = await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost, cast, input.format);
+      const script =
+        profile.profile.renderer === "cinematic"
+          ? await generateFactsScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost)
+          : await generateScript(deps.llm, profile.profile, project.topic, input.idea ?? null, cost, cast, input.format);
       const version = await deps.createVersion(project.id, { script, shotlist: null, note: "script generated" });
       await deps.recordCostEvents(cost.events, { projectId: project.id, jobId: job.jobId });
       await deps.addProjectCost(project.id, cost.totalUsd);
       // Characters are rendered first: any character the script invented joins the catalogue with a snapshot.
       const known = await deps.listCharacters();
       const added: string[] = [];
-      for (const c of script.characters) {
+      for (const c of script.format === "facts" ? [] : script.characters) {
         if (cast.some((k) => k.id === c.id)) continue;
         if (known.some((k) => k.character.id === c.id && k.name === c.name)) continue;
         const row = await deps.insertCharacter({ name: c.name, description: `From project "${project.topic}"`, character: c, source: "imported", sourceProjectId: project.id, snapshotStatus: "queued" });
@@ -116,7 +124,10 @@ Object.assign(handlers, {
     const cost = await trackerFor(deps);
     await deps.updateJob(job.jobId, { progress: 0.2, message: "staging scenes" });
     try {
-      const shotlist = await generateShotList(deps.llm, profile.profile, version.script, cost);
+      const shotlist =
+        profile.profile.renderer === "cinematic"
+          ? await generateFactsShotList(deps.llm, profile.profile, version.script, cost)
+          : await generateShotList(deps.llm, profile.profile, version.script, cost);
       const next = await deps.createVersion(project.id, { shotlist, note: "shot list generated" }, version.id);
       await deps.recordCostEvents(cost.events, { projectId: project.id, jobId: job.jobId });
       await deps.addProjectCost(project.id, cost.totalUsd);

@@ -198,7 +198,7 @@ export function Workspace({ initial }: { initial: ProjectView }) {
           )}
         </div>
         <p className="mt-2 text-xs text-foreground/60">
-          Renderer: {view.profile.renderer === "lowpoly3d" ? "low-poly 3D (local)" : "generative"}
+          Renderer: {view.profile.renderer === "lowpoly3d" ? "low-poly 3D (local)" : view.profile.renderer === "cinematic" ? `cinematic fact video (${view.profile.profile.cinematic?.visuals === "maps" ? "maps + drawn icons" : view.profile.profile.cinematic?.images === "placeholder" ? "placeholder images" : view.profile.profile.cinematic?.video === "higgsfield" ? "AI clips" : "AI stills"})` : "generative"}
           {view.profile.renderer === "generative" && !caps.rendererGenerative.enabled ? ` — unavailable: ${caps.rendererGenerative.reason}` : ""}
           {voice === "auto" && !caps.voiceElevenLabs.enabled ? ` · voice will be Kokoro (${caps.voiceElevenLabs.reason})` : ""}
         </p>

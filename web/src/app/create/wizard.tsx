@@ -7,7 +7,7 @@ import { Card, Note, btn, btnGhost, input } from "@/components/ui";
 import { createProject, pollJob, requestIdeas } from "@/lib/actions";
 
 type Idea = { title: string; logline: string; hook: string; twist: string; pitch?: string; flaw?: string; escalation?: string };
-type Format = "auto" | "skit" | "storytime";
+type Format = "auto" | "skit" | "storytime" | "explainer";
 
 type CastOption = { id: string; name: string; snapshotUrl: string | null; age: string };
 
@@ -69,6 +69,7 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
             <option value="auto">From the style (videos up to ~1 min → skit)</option>
             <option value="skit">Skit: 40–60 s, a counter that doubles</option>
             <option value="storytime">Storytime: 2–2.5 min, &quot;you&quot; story with a refrain</option>
+            <option value="explainer">Explainer: 50–75 s, informative, true facts told fast and funny</option>
           </select>
         </Card>
         <Card title="2. Cast (optional)">
@@ -137,9 +138,9 @@ export function CreateWizard({ profiles, characters, initialProfileId, initialCa
                 <p className="mt-1 text-sm text-foreground/75">{i.logline}</p>
                 {(i.flaw || i.escalation) && (
                   <p className="mt-1 text-xs text-foreground/60">
-                    {i.flaw ? `Flaw: ${i.flaw}` : ""}
+                    {i.flaw ? `${format === "explainer" ? "Question" : "Flaw"}: ${i.flaw}` : ""}
                     {i.flaw && i.escalation ? " · " : ""}
-                    {i.escalation ? `Escalation: ${i.escalation}` : ""}
+                    {i.escalation ? `${format === "explainer" ? "Facts" : "Escalation"}: ${i.escalation}` : ""}
                   </p>
                 )}
                 <p className="mt-1 text-xs text-foreground/60">

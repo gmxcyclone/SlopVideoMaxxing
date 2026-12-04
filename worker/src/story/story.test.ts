@@ -26,6 +26,17 @@ describe("formats", () => {
     expect(brief).toMatch(/tag a friend/);
   });
 
+  it("gives the explainer its own beats without the comedy-only rules", () => {
+    const ids = allBeats("explainer").map((b) => b.id);
+    expect(ids).toContain("accurate");
+    expect(ids).toContain("length");
+    expect(ids).not.toContain("everyday_premise");
+    expect(ids).not.toContain("catchphrase");
+    expect(allBeats("skit").map((b) => b.id)).toContain("everyday_premise");
+    expect(targetWords("explainer")).toBe(144); // 62.5 s × 2.3 = 143.75
+    expect(formatBrief("explainer")).not.toMatch(/Not abstract, not educational/);
+  });
+
   it("no longer asks the shot list for 4–8 scenes or 2.6 words per second", () => {
     expect(SHOTLIST_SCHEMA).not.toMatch(/4–8 scenes/);
     expect(SHOTLIST_SCHEMA).not.toMatch(/2\.6 words per second/);

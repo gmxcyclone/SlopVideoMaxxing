@@ -133,7 +133,7 @@ describe("gate", () => {
   });
 
   it("lists a reason for every miss", () => {
-    const g = gate({ ...good, durationS: 65, medianShotS: 7.3, pausesOver04: 16, transcript: { ...good.transcript, profanity: ["shit"] } });
+    const g = gate({ ...good, durationS: 90, medianShotS: 7.3, pausesOver04: 16, transcript: { ...good.transcript, profanity: ["shit"] } });
     expect(g.status).toBe("needs_work");
     expect(g.reasons).toHaveLength(4);
   });
